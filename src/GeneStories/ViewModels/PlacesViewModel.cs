@@ -190,6 +190,16 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
             }
 
             editor.ApplyTo(place);
+            var duplicateExists = _allPlaces.Any(existing =>
+                existing.Id != place.Id &&
+                existing.OwnerPlaceId == place.OwnerPlaceId &&
+                string.Equals(existing.Name.Trim(), place.Name, StringComparison.OrdinalIgnoreCase));
+            if (duplicateExists)
+            {
+                _toasts.Show("Place already exists", "A place with this name already exists under the same owner. No changes were saved.");
+                return;
+            }
+
             var id = await _repository.SavePlaceAsync(place);
 
             SelectedPlace = null;
