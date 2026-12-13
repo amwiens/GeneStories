@@ -48,6 +48,12 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         PeoplePage = new PeopleViewModel(archive, repository, dialogs, toasts, events);
         FamiliesPage = new FamiliesViewModel(archive, repository, dialogs, toasts, events);
         PlacesPage = new PlacesViewModel(archive, repository, dialogs, toasts, events);
+        PlaceDetailPage = new PlaceDetailViewModel(
+            () => CurrentPage = PlacesPage,
+            PlacesPage.EditPlaceDetailAsync,
+            PlacesPage.DeletePlaceDetailAsync);
+        PlacesPage.PlaceDetailRequested += PlaceDetailPage.Show;
+        PlacesPage.PlaceDetailRequested += (_, _) => CurrentPage = PlaceDetailPage;
         LibraryPage = new LibraryViewModel(archive, repository, thumbnails, dialogs, toasts, events);
         MediaDetailPage = new MediaDetailViewModel(LibraryPage, () => CurrentPage = LibraryPage);
         LibraryPage.DetailsRequested += () => CurrentPage = MediaDetailPage;
@@ -98,6 +104,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public PeopleViewModel PeoplePage { get; }
     public FamiliesViewModel FamiliesPage { get; }
     public PlacesViewModel PlacesPage { get; }
+    public PlaceDetailViewModel PlaceDetailPage { get; }
     public LibraryViewModel LibraryPage { get; }
     public MediaDetailViewModel MediaDetailPage { get; }
     public SettingsViewModel SettingsPage { get; }

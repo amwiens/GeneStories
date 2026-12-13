@@ -196,12 +196,21 @@
                                     <ItemsControl ItemsSource="{Binding Details}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="models:Place">
-                                                <Border Classes="inset" Margin="0,0,0,8" Padding="10">
-                                                    <StackPanel Spacing="3">
-                                                        <TextBlock Classes="body" Text="{Binding Name}" FontWeight="SemiBold" />
-                                                        <TextBlock Classes="caption" Text="{Binding TypeLabel}" />
-                                                    </StackPanel>
-                                                </Border>
+                                                <Button Classes="ghost" Padding="0" Margin="0,0,0,8"
+                                                        HorizontalAlignment="Stretch"
+                                                        HorizontalContentAlignment="Stretch"
+                                                        Command="{Binding $parent[UserControl].((vm:PlacesViewModel)DataContext).OpenPlaceDetailCommand}"
+                                                        CommandParameter="{Binding}">
+                                                    <Border Classes="inset" Padding="10">
+                                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                                            <StackPanel Spacing="3">
+                                                                <TextBlock Classes="body" Text="{Binding Name}" FontWeight="SemiBold" />
+                                                                <TextBlock Classes="caption" Text="{Binding TypeLabel}" />
+                                                            </StackPanel>
+                                                            <Path Grid.Column="1" Classes="icon small" Data="m9 18 6-6-6-6" Opacity="0.55" VerticalAlignment="Center" />
+                                                        </Grid>
+                                                    </Border>
+                                                </Button>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>

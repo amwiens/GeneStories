@@ -334,7 +334,8 @@ SELECT ""Id"" + 2000000000, ""MediaItemId"", 2, ""PlaceId"", ""Caption"" FROM ""
         if (columns.Count == 0)
             return;
 
-        if (columns.Contains("Region") || columns.Contains("Country"))
+        var hasLegacyPlaceColumns = columns.Contains("Region") || columns.Contains("Country");
+        if (hasLegacyPlaceColumns)
         {
             await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
@@ -359,6 +360,7 @@ CREATE TABLE ""Places"" (
     ""OwnerPlaceId"" INTEGER NULL,
     ""Latitude"" REAL NULL,
     ""Longitude"" REAL NULL,
+    ""Address"" TEXT NULL,
     ""Notes"" TEXT NULL,
     ""CreatedUtc"" TEXT NOT NULL,
     ""UpdatedUtc"" TEXT NOT NULL,
@@ -401,6 +403,13 @@ FROM ""PlacesLegacy"";";
         {
             await using var command = connection.CreateCommand();
             command.CommandText = "ALTER TABLE \"Places\" ADD COLUMN \"OwnerPlaceId\" INTEGER NULL;";
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        if (!hasLegacyPlaceColumns && !columns.Contains("Address"))
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText = "ALTER TABLE \"Places\" ADD COLUMN \"Address\" TEXT NULL;";
             await command.ExecuteNonQueryAsync(cancellationToken);
         }
     }
@@ -539,7 +548,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MediaTags_MediaItemId_Name"" ON ""MediaTa
         await using var db = CreateContext();
         var people = await db.People.CountAsync(cancellationToken);
         var families = await db.Families.CountAsync(cancellationToken);
-        var places = await db.Places.CountAsync(cancellationToken);
+        var places = await db.Places.CountAsync(place => place.OwnerPlaceId == null, cancellationToken);
         var media = await db.MediaItems.CountAsync(cancellationToken);
         var children = await db.FamilyChildren.CountAsync(cancellationToken);
         var photos = await db.MediaItems.CountAsync(m => m.Type == MediaType.Image, cancellationToken);

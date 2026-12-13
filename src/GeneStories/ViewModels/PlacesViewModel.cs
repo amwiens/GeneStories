@@ -38,6 +38,8 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
 
     public ObservableCollection<Place> Places { get; } = new();
 
+    public event Action<Place, Place>? PlaceDetailRequested;
+
     [ObservableProperty]
     public partial string SearchText { get; set; } = string.Empty;
 
@@ -133,6 +135,13 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
     }
 
     [RelayCommand]
+    private void OpenPlaceDetail(Place place)
+    {
+        if (SelectedPlace is not null)
+            PlaceDetailRequested?.Invoke(place, SelectedPlace);
+    }
+
+    [RelayCommand]
     private async Task AddPlaceAsync()
     {
         var editor = new PlaceEditorViewModel(null, _allPlaces);
@@ -168,12 +177,53 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
         await SaveEditorAsync(editor, owner.Id);
     }
 
-    private async Task SaveEditorAsync(PlaceEditorViewModel editor, int? selectOwnerId = null)
+    public async Task<Place?> EditPlaceDetailAsync(Place place)
+    {
+        var current = _allPlaces.FirstOrDefault(existing => existing.Id == place.Id);
+        if (current is null)
+            return null;
+
+        var owner = _allPlaces.FirstOrDefault(existing => existing.Id == current.OwnerPlaceId);
+        var editor = new PlaceEditorViewModel(current, _allPlaces, owner);
+        if (!await _dialogs.ShowPlaceEditorAsync(editor))
+            return null;
+
+        return await SaveEditorAsync(editor, current.OwnerPlaceId);
+    }
+
+    public async Task<bool> DeletePlaceDetailAsync(Place place)
+    {
+        var confirmed = await _dialogs.ConfirmAsync(
+            "Delete place detail?",
+            $"{place.Name} will be removed from {place.OwnerPlace?.Name ?? "its parent place"}. This cannot be undone.",
+            "Delete place detail",
+            destructive: true);
+        if (!confirmed)
+            return false;
+
+        try
+        {
+            await _repository.DeletePlaceAsync(place.Id);
+            SelectedPlace = null;
+            await LoadAsync();
+            SelectedPlace = Places.FirstOrDefault(candidate => candidate.Id == place.OwnerPlaceId);
+            _toasts.Success("Place detail deleted", place.Name);
+            _events.NotifyChanged();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync("Could not delete place detail", ex.Message);
+            return false;
+        }
+    }
+
+    private async Task<Place?> SaveEditorAsync(PlaceEditorViewModel editor, int? selectOwnerId = null)
     {
         if (!editor.CanSave)
         {
             _toasts.Error("Check this place", editor.ValidationMessage);
-            return;
+            return null;
         }
 
         try
@@ -190,6 +240,16 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
             }
 
             editor.ApplyTo(place);
+            var duplicateExists = _allPlaces.Any(existing =>
+                existing.Id != place.Id &&
+                existing.OwnerPlaceId == place.OwnerPlaceId &&
+                string.Equals(existing.Name.Trim(), place.Name, StringComparison.OrdinalIgnoreCase));
+            if (duplicateExists)
+            {
+                _toasts.Show("Place already exists", "A place with this name already exists under the same owner. No changes were saved.");
+                return null;
+            }
+
             var id = await _repository.SavePlaceAsync(place);
 
             SelectedPlace = null;
@@ -198,10 +258,12 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
             SelectedPlace = Places.FirstOrDefault(p => p.Id == selectedId);
             _toasts.Success(editor.IsNew ? "Place added" : "Place saved", editor.PreviewName);
             _events.NotifyChanged();
+            return _allPlaces.FirstOrDefault(existing => existing.Id == id);
         }
         catch (Exception ex)
         {
             await _dialogs.ShowErrorAsync("Could not save place", ex.Message);
+            return null;
         }
     }
 

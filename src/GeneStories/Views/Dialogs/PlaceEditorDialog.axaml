@@ -60,9 +60,13 @@
                                 <ComboBox ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType, Mode=TwoWay}" />
                             </StackPanel>
                         </Grid>
-                        <StackPanel Spacing="6">
+                        <StackPanel Spacing="6" IsVisible="{Binding IsDetail}">
                             <TextBlock Classes="field-label" Text="Owner place" />
-                            <ComboBox ItemsSource="{Binding OwnerPlaceOptions}" SelectedItem="{Binding SelectedOwnerPlace, Mode=TwoWay}" />
+                            <TextBox Text="{Binding OwnerName}" IsReadOnly="True" />
+                        </StackPanel>
+                        <StackPanel Spacing="6" IsVisible="{Binding IsDetail}">
+                            <TextBlock Classes="field-label" Text="Address" />
+                            <TextBox PlaceholderText="Street address or location" Text="{Binding Address, Mode=TwoWay}" />
                         </StackPanel>
                     </StackPanel>
 

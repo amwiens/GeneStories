@@ -48,7 +48,7 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         var stats = new ArchiveStats(
             await db.People.CountAsync(cancellationToken),
             await db.Families.CountAsync(cancellationToken),
-            await db.Places.CountAsync(cancellationToken),
+            await db.Places.CountAsync(place => place.OwnerPlaceId == null, cancellationToken),
             await db.MediaItems.CountAsync(cancellationToken),
             await db.FamilyChildren.CountAsync(cancellationToken),
             await db.MediaItems.CountAsync(item => item.Type == MediaType.Image, cancellationToken));
@@ -547,6 +547,7 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         target.OwnerPlaceId = source.OwnerPlaceId;
         target.Latitude = source.Latitude;
         target.Longitude = source.Longitude;
+        target.Address = source.Address;
         target.Notes = source.Notes;
         target.UpdatedUtc = source.UpdatedUtc;
     }

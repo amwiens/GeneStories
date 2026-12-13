@@ -231,7 +231,9 @@ public static class OptionLists
     public static List<PlaceOption> BuildPlaceOptions(IEnumerable<Place> places)
     {
         var options = new List<PlaceOption> { PlaceOption.None };
-        options.AddRange(places.Select(place => new PlaceOption(place, place.Name)));
+        options.AddRange(places
+            .Where(place => place.OwnerPlaceId is null)
+            .Select(place => new PlaceOption(place, place.Name)));
         return options;
     }
 
