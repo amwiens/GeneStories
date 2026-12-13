@@ -7,16 +7,18 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using GeneStories.Data;
-using GeneStories.Models;
+using GeneStories.Application.Abstractions;
+using GeneStories.Application.Models;
+using GeneStories.Domain;
 using GeneStories.Services;
-using Microsoft.EntityFrameworkCore;
 
 namespace GeneStories.ViewModels;
 
 public partial class LibraryViewModel : ViewModelBase, IArchivePage
 {
-    private readonly DatabaseService _database;
+    private readonly IArchiveService _archive;
+    private readonly IArchiveRepository _repository;
+    private readonly IThumbnailService _thumbnails;
     private readonly DialogService _dialogs;
     private readonly ToastService _toasts;
     private readonly ArchiveEvents _events;
@@ -27,9 +29,17 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
     private List<PlaceOption> _placeTargets = new() { PlaceOption.None };
     private int? _selectedMediaId;
 
-    public LibraryViewModel(DatabaseService database, DialogService dialogs, ToastService toasts, ArchiveEvents events)
+    public LibraryViewModel(
+        IArchiveService archive,
+        IArchiveRepository repository,
+        IThumbnailService thumbnails,
+        DialogService dialogs,
+        ToastService toasts,
+        ArchiveEvents events)
     {
-        _database = database;
+        _archive = archive;
+        _repository = repository;
+        _thumbnails = thumbnails;
         _dialogs = dialogs;
         _toasts = toasts;
         _events = events;
@@ -80,7 +90,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
 
     public async Task LoadAsync()
     {
-        if (!_database.IsOpen)
+        if (!_archive.IsOpen)
             return;
 
         IsLoading = true;
@@ -94,48 +104,16 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
             _allCards.Clear();
             Cards.Clear();
 
-            await using var db = _database.CreateContext();
+            var data = await _repository.GetLibraryAsync();
 
-            var people = await db.People.AsNoTracking()
-                .OrderBy(person => person.Surname)
-                .ThenBy(person => person.GivenName)
-                .ToListAsync();
+            _personTargets = OptionLists.BuildPersonOptions(data.People);
+            _familyTargets = OptionLists.BuildFamilyOptions(data.Families);
+            _placeTargets = OptionLists.BuildPlaceOptions(data.Places);
 
-            var families = await db.Families.AsNoTracking()
-                .Include(family => family.Partner1)
-                .Include(family => family.Partner2)
-                .OrderBy(family => family.Id)
-                .ToListAsync();
-
-            var places = await db.Places.AsNoTracking().OrderBy(place => place.Name).ToListAsync();
-
-            _personTargets = OptionLists.BuildPersonOptions(people);
-            _familyTargets = OptionLists.BuildFamilyOptions(families);
-            _placeTargets = OptionLists.BuildPlaceOptions(places);
-
-            var media = await db.MediaItems.AsNoTracking()
-                .Include(item => item.Attachments)
-                .Include(item => item.Tags)
-                .OrderByDescending(item => item.AddedUtc)
-                .ToListAsync();
-
-            foreach (var item in media)
-            {
-                foreach (var attachment in item.Attachments)
-                {
-                    attachment.TargetLabel = attachment.LinkType switch
-                    {
-                        MediaLinkType.Person => people.FirstOrDefault(person => person.Id == attachment.TargetId)?.FullName ?? "Missing person",
-                        MediaLinkType.Family => families.FirstOrDefault(family => family.Id == attachment.TargetId)?.DisplayName ?? "Missing family",
-                        MediaLinkType.Place => places.FirstOrDefault(place => place.Id == attachment.TargetId)?.Name ?? "Missing place",
-                        _ => "Unlinked item",
-                    };
-                }
-
+            foreach (var item in data.Media)
                 _allCards.Add(new MediaCardViewModel(item, SelectCard));
-            }
 
-            RebuildTagFilters(media);
+            RebuildTagFilters(data.Media);
             ApplyFilter();
 
             if (restoreId is { } selectedId)
@@ -253,7 +231,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         else
         {
             EmptyTitle = "No items match";
-            EmptyMessage = $"Nothing in the library matches â€œ{query}â€. Try another search or filter.";
+            EmptyMessage = $"Nothing in the library matches \u201c{query}\u201d. Try another search or filter.";
         }
     }
 
@@ -273,7 +251,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
             try
             {
                 // Imports are copied beside the archive so the archive stays portable.
-                storedPath = await _database.StoreMediaFileAsync(editor.FilePath);
+                storedPath = await _archive.StoreMediaFileAsync(editor.FilePath);
             }
             catch (Exception ex)
             {
@@ -281,11 +259,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
                 return;
             }
 
-            await using var db = _database.CreateContext();
-            var alreadyLinked = await db.MediaItems.AsNoTracking()
-                .AnyAsync(item => item.FilePath == storedPath);
-
-            if (alreadyLinked)
+            if (await _repository.MediaPathExistsAsync(storedPath))
             {
                 await LoadAsync();
                 var existing = _allCards.FirstOrDefault(card =>
@@ -304,15 +278,15 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
                 FilePath = storedPath,
                 Type = editor.SelectedType.Value,
                 Thumbnail = editor.SelectedType.Value == MediaType.Image
-                    ? MediaThumbnailService.Create(storedPath)
+                    ? _thumbnails.Create(storedPath)
                     : null,
                 AddedUtc = DateTime.UtcNow,
             };
-            db.MediaItems.Add(item);
-            await db.SaveChangesAsync();
+
+            var id = await _repository.AddMediaAsync(item);
 
             await LoadAsync();
-            SelectedCard = _allCards.FirstOrDefault(card => card.Id == item.Id);
+            SelectedCard = _allCards.FirstOrDefault(card => card.Id == id);
             _toasts.Success("Item added to library", item.Title);
             _events.NotifyChanged();
         }
@@ -340,13 +314,12 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
 
         try
         {
-            await using var db = _database.CreateContext();
-            var item = await db.MediaItems.FirstAsync(media => media.Id == Editor.Id);
+            var item = SelectedCard.Item;
             editorVm.ApplyTo(item);
             item.Thumbnail = item.Type == MediaType.Image
-                ? MediaThumbnailService.Create(item.FilePath)
+                ? _thumbnails.Create(item.FilePath)
                 : null;
-            await db.SaveChangesAsync();
+            await _repository.UpdateMediaAsync(item);
 
             _selectedMediaId = item.Id;
             await LoadAsync();
@@ -368,7 +341,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         var title = Editor.Title;
         var confirmed = await _dialogs.ConfirmAsync(
             "Remove from library?",
-            $"â€œ{title}â€ will be removed from the library. The original file on disk is not deleted. This cannot be undone.",
+            $"\u201c{title}\u201d will be removed from the library. The original file on disk is not deleted. This cannot be undone.",
             "Remove item",
             destructive: true);
 
@@ -377,13 +350,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
 
         try
         {
-            await using var db = _database.CreateContext();
-            var item = await db.MediaItems.FirstOrDefaultAsync(media => media.Id == Editor.Id);
-            if (item is not null)
-            {
-                db.MediaItems.Remove(item);
-                await db.SaveChangesAsync();
-            }
+            await _repository.DeleteMediaAsync(Editor.Id);
 
             _selectedMediaId = null;
             SelectedCard = null;
@@ -413,7 +380,6 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         var mediaId = Editor.Id;
         try
         {
-            await using var db = _database.CreateContext();
             var attachment = new MediaAttachment
             {
                 MediaItemId = mediaId,
@@ -440,47 +406,20 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
                     break;
             }
 
-            var duplicate = await db.MediaAttachments.FirstOrDefaultAsync(existing =>
-                existing.MediaItemId == mediaId &&
-                existing.LinkType == attachment.LinkType &&
-                existing.TargetId == attachment.TargetId);
+            var result = await _repository.AddAttachmentAsync(attachment);
 
-            if (duplicate is not null)
+            if (result == AttachmentAddResult.AlreadyLinked)
             {
-                if (attachment.IsPrimary)
-                    await ClearPrimaryAndSetAsync(db, duplicate);
-                else
-                {
-                    _toasts.Show("Already linked", "That record is already attached to this item.");
-                    return;
-                }
-
-                await db.SaveChangesAsync();
-                _selectedMediaId = mediaId;
-                await LoadAsync();
-                _toasts.Success("Primary link updated");
+                _toasts.Show("Already linked", "That record is already attached to this item.");
                 return;
             }
 
-            if (attachment.IsPrimary)
-            {
-                var existingPrimaries = await db.MediaAttachments
-                    .Include(existing => existing.MediaItem)
-                    .Where(existing => existing.LinkType == attachment.LinkType &&
-                                       existing.TargetId == attachment.TargetId &&
-                                       existing.IsPrimary)
-                    .ToListAsync();
-
-                foreach (var existing in existingPrimaries)
-                    existing.IsPrimary = false;
-            }
-
-            db.MediaAttachments.Add(attachment);
-            await db.SaveChangesAsync();
-
             _selectedMediaId = mediaId;
             await LoadAsync();
-            _toasts.Success("Library item linked");
+            if (result == AttachmentAddResult.PrimaryUpdated)
+                _toasts.Success("Primary link updated");
+            else
+                _toasts.Success("Library item linked");
         }
         catch (Exception ex)
         {
@@ -501,23 +440,16 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         if (name.Length > 80)
             name = name[..80];
 
+        if (Editor.Tags.Any(tag => string.Equals(tag.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            _toasts.Show("Tag already added", name);
+            return;
+        }
+
         var mediaId = Editor.Id;
         try
         {
-            await using var db = _database.CreateContext();
-            var existing = await db.MediaTags
-                .Where(tag => tag.MediaItemId == mediaId)
-                .Select(tag => tag.Name)
-                .ToListAsync();
-
-            if (existing.Any(existingName => string.Equals(existingName, name, StringComparison.OrdinalIgnoreCase)))
-            {
-                _toasts.Show("Tag already added", name);
-                return;
-            }
-
-            db.MediaTags.Add(new MediaTag { MediaItemId = mediaId, Name = name });
-            await db.SaveChangesAsync();
+            await _repository.AddTagAsync(mediaId, name);
 
             _selectedMediaId = mediaId;
             await LoadAsync();
@@ -534,13 +466,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         var mediaId = Editor?.Id;
         try
         {
-            await using var db = _database.CreateContext();
-            var entity = await db.MediaTags.FirstOrDefaultAsync(existing => existing.Id == tag.Model.Id);
-            if (entity is not null)
-            {
-                db.MediaTags.Remove(entity);
-                await db.SaveChangesAsync();
-            }
+            await _repository.RemoveTagAsync(tag.Model.Id);
 
             _selectedMediaId = mediaId;
             await LoadAsync();
@@ -557,27 +483,8 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         var mediaId = Editor?.Id;
         try
         {
-            await using var db = _database.CreateContext();
-            var selected = await db.MediaAttachments
-                .Include(existing => existing.MediaItem)
-                .FirstOrDefaultAsync(existing => existing.Id == attachment.Model.Id);
+            await _repository.TogglePrimaryAttachmentAsync(attachment.Model.Id);
 
-            if (selected is null)
-                return;
-
-            if (selected.MediaItem?.Type != MediaType.Image)
-                return;
-
-            if (selected.IsPrimary)
-            {
-                selected.IsPrimary = false;
-            }
-            else
-            {
-                await ClearPrimaryAndSetAsync(db, selected);
-            }
-
-            await db.SaveChangesAsync();
             _selectedMediaId = mediaId;
             await LoadAsync();
         }
@@ -585,24 +492,6 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         {
             await _dialogs.ShowErrorAsync("Could not update primary link", ex.Message);
         }
-    }
-
-    private static async Task ClearPrimaryAndSetAsync(GenealogyDbContext db, MediaAttachment selected)
-    {
-        if (selected.MediaItem?.Type != MediaType.Image)
-            return;
-
-        var primaries = await db.MediaAttachments
-            .Include(existing => existing.MediaItem)
-            .Where(existing => existing.LinkType == selected.LinkType &&
-                               existing.TargetId == selected.TargetId &&
-                               existing.IsPrimary)
-            .ToListAsync();
-
-        foreach (var existing in primaries)
-            existing.IsPrimary = false;
-
-        selected.IsPrimary = true;
     }
 
     private async Task RemoveAttachmentAsync(AttachmentViewModel attachment)
@@ -613,13 +502,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         var mediaId = Editor.Id;
         try
         {
-            await using var db = _database.CreateContext();
-            var entity = await db.MediaAttachments.FirstOrDefaultAsync(item => item.Id == attachment.Model.Id);
-            if (entity is not null)
-            {
-                db.MediaAttachments.Remove(entity);
-                await db.SaveChangesAsync();
-            }
+            await _repository.RemoveAttachmentAsync(attachment.Model.Id);
 
             _selectedMediaId = mediaId;
             await LoadAsync();
@@ -698,19 +581,4 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
             await _dialogs.ShowErrorAsync(title, ex.Message);
         }
     }
-
-    private static MediaType InferType(string path)
-    {
-        var extension = Path.GetExtension(path).ToLowerInvariant();
-        return extension switch
-        {
-            ".jpg" or ".jpeg" or ".png" or ".gif" or ".bmp" or ".webp" or ".tif" or ".tiff" => MediaType.Image,
-            ".pdf" or ".txt" or ".md" or ".doc" or ".docx" or ".rtf" or ".xls" or ".xlsx" or ".csv" => MediaType.Document,
-            ".mp3" or ".wav" or ".m4a" or ".flac" or ".ogg" => MediaType.Audio,
-            ".mp4" or ".mov" or ".avi" or ".webm" or ".mkv" or ".m4v" => MediaType.Video,
-            _ => MediaType.Other,
-        };
-    }
 }
-
-

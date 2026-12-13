@@ -1,7 +1,7 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:GeneStories.ViewModels"
-             xmlns:models="using:GeneStories.Models"
+             xmlns:models="using:GeneStories.Domain"
              x:Class="GeneStories.Views.PeopleView"
              x:DataType="vm:PeopleViewModel">
 
@@ -38,7 +38,7 @@
                                   HorizontalAlignment="Left"
                                   Margin="12,0,0,0" />
                             <TextBox Classes="search"
-                                     PlaceholderText="Search people, places, stories…"
+                                     PlaceholderText="Search people, places, stories�"
                                      Text="{Binding SearchText, Mode=TwoWay}" />
                         </Grid>
                     </Border>
@@ -59,7 +59,7 @@
                                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="11">
                                         <Border Classes="avatar small" ClipToBounds="True">
                                             <Grid>
-                                                <Image Source="{Binding PrimaryMediaThumbnail}"
+                                                <Image Source="{Binding PrimaryMediaThumbnail, Converter={StaticResource ByteArrayToImage}}"
                                                        Stretch="UniformToFill"
                                                        IsVisible="{Binding HasPrimaryMediaThumbnail}" />
                                                 <TextBlock Text="{Binding Initials}"
@@ -149,9 +149,9 @@
                                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="15">
                                     <Border Classes="avatar large" Width="58" Height="58" CornerRadius="20" ClipToBounds="True">
                                         <Grid>
-                                            <Image Source="{Binding $parent[UserControl].((vm:PeopleViewModel)DataContext).PrimaryMediaThumbnail}"
+                                            <Image Source="{Binding PrimaryMediaThumbnail, Converter={StaticResource ByteArrayToImage}}"
                                                    Stretch="UniformToFill"
-                                                   IsVisible="{Binding $parent[UserControl].((vm:PeopleViewModel)DataContext).HasPrimaryMediaThumbnail}" />
+                                                   IsVisible="{Binding HasPrimaryMediaThumbnail}" />
                                             <TextBlock Text="{Binding Initials}"
                                                        FontFamily="{DynamicResource GsDisplayFont}"
                                                        FontSize="20"
@@ -159,7 +159,7 @@
                                                        Foreground="{DynamicResource GsAccentBrush}"
                                                        HorizontalAlignment="Center"
                                                        VerticalAlignment="Center"
-                                                       IsVisible="{Binding !$parent[UserControl].((vm:PeopleViewModel)DataContext).HasPrimaryMediaThumbnail}" />
+                                                       IsVisible="{Binding !HasPrimaryMediaThumbnail}" />
                                         </Grid>
                                     </Border>
                                     <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
@@ -192,7 +192,7 @@
                                     <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                                         <StackPanel Spacing="4">
                                             <TextBlock Classes="field-label" Text="Known as" />
-                                            <TextBlock Classes="body" Text="{Binding Nickname, TargetNullValue=—}" TextWrapping="Wrap" />
+                                            <TextBlock Classes="body" Text="{Binding Nickname, TargetNullValue=�}" TextWrapping="Wrap" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Spacing="4">
                                             <TextBlock Classes="field-label" Text="Sex" />
@@ -214,7 +214,7 @@
                                         </StackPanel>
                                         <StackPanel Grid.Row="1" Spacing="4">
                                             <TextBlock Classes="field-label" Text="Died" />
-                                            <TextBlock Classes="body" Text="{Binding DeathDate, TargetNullValue=—}" />
+                                            <TextBlock Classes="body" Text="{Binding DeathDate, TargetNullValue=�}" />
                                         </StackPanel>
                                         <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
                                             <TextBlock Classes="field-label" Text="Place of death" />

@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace GeneStories.Models;
+namespace GeneStories.Domain;
 
 public class Place
 {
@@ -34,4 +34,14 @@ public class Place
 
     [NotMapped]
     public string Initial => string.IsNullOrWhiteSpace(Name) ? "?" : Name.Trim()[0].ToString().ToUpperInvariant();
+
+    /// <summary>
+    /// Thumbnail image data for the place's primary attached photograph.
+    /// The presentation layer converts this byte array to a bitmap.
+    /// </summary>
+    [NotMapped]
+    public byte[]? PrimaryMediaThumbnail { get; set; }
+
+    [NotMapped]
+    public bool HasPrimaryMediaThumbnail => PrimaryMediaThumbnail is { Length: > 0 };
 }

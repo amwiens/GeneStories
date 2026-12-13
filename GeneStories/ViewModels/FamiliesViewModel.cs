@@ -5,17 +5,17 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Avalonia.Media.Imaging;
-using GeneStories.Data;
-using GeneStories.Models;
+using GeneStories.Application.Abstractions;
+using GeneStories.Application.Models;
+using GeneStories.Domain;
 using GeneStories.Services;
-using Microsoft.EntityFrameworkCore;
 
 namespace GeneStories.ViewModels;
 
 public partial class FamiliesViewModel : ViewModelBase, IArchivePage
 {
-    private readonly DatabaseService _database;
+    private readonly IArchiveService _archive;
+    private readonly IArchiveRepository _repository;
     private readonly DialogService _dialogs;
     private readonly ToastService _toasts;
     private readonly ArchiveEvents _events;
@@ -25,9 +25,15 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
     private List<Person> _people = new();
     private List<Place> _places = new();
 
-    public FamiliesViewModel(DatabaseService database, DialogService dialogs, ToastService toasts, ArchiveEvents events)
+    public FamiliesViewModel(
+        IArchiveService archive,
+        IArchiveRepository repository,
+        DialogService dialogs,
+        ToastService toasts,
+        ArchiveEvents events)
     {
-        _database = database;
+        _archive = archive;
+        _repository = repository;
         _dialogs = dialogs;
         _toasts = toasts;
         _events = events;
@@ -57,77 +63,55 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
     [ObservableProperty]
     public partial bool HasResults { get; set; }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPrimaryMediaThumbnail))]
-    public partial Bitmap? PrimaryMediaThumbnail { get; set; }
-
-    public bool HasPrimaryMediaThumbnail => PrimaryMediaThumbnail is not null;
-
     public bool HasSelection => SelectedFamily is not null;
 
     public async Task LoadAsync()
     {
-        if (!_database.IsOpen)
+        if (!_archive.IsOpen)
             return;
 
         IsLoading = true;
         var selectedId = SelectedFamily?.Id;
         try
         {
-            await using var db = _database.CreateContext();
-            _places = await db.Places.AsNoTracking().OrderBy(place => place.Name).ToListAsync();
-            _people = await db.People.AsNoTracking().OrderBy(person => person.Surname).ThenBy(person => person.GivenName).ToListAsync();
-            _allFamilies = await db.Families.AsNoTracking()
-                .Include(family => family.Partner1)
-                .Include(family => family.Partner2)
-                .Include(family => family.MarriagePlace)
-                .Include(family => family.Children)
-                    .ThenInclude(child => child.Child)
-                .OrderBy(family => family.Id)
-                .ToListAsync();
-
-            var primaryLinks = await db.MediaAttachments.AsNoTracking()
-                .Include(link => link.MediaItem)
-                .Where(link => link.LinkType == MediaLinkType.Family && link.IsPrimary)
-                .ToListAsync();
-            _primaryThumbnails = primaryLinks
-                .Where(link => link.MediaItem?.Type == MediaType.Image && link.MediaItem.Thumbnail is not null)
-                .GroupBy(link => link.TargetId)
-                .ToDictionary(group => group.Key, group => group.First().MediaItem!.Thumbnail!);
-
-            var partnerPrimaryLinks = await db.MediaAttachments.AsNoTracking()
-                .Include(link => link.MediaItem)
-                .Where(link => link.LinkType == MediaLinkType.Person && link.IsPrimary)
-                .ToListAsync();
-            var partnerThumbnails = partnerPrimaryLinks
-                .Where(link => link.MediaItem?.Type == MediaType.Image && link.MediaItem.Thumbnail is not null)
-                .GroupBy(link => link.TargetId)
-                .ToDictionary(group => group.Key, group => group.First().MediaItem!.Thumbnail!);
+            var data = await _repository.GetFamiliesPageAsync();
+            _places = data.Places.ToList();
+            _people = data.People.ToList();
+            _allFamilies = data.Families.ToList();
+            _primaryThumbnails = new Dictionary<int, byte[]>(data.FamilyThumbnails);
+            var partnerThumbnails = data.PersonThumbnails;
 
             foreach (var family in _allFamilies)
             {
                 family.PrimaryMediaThumbnail = _primaryThumbnails.TryGetValue(family.Id, out var thumbnail)
-                    ? MediaThumbnailService.Load(thumbnail)
+                    ? thumbnail
                     : null;
 
                 if (family.Partner1 is not null)
-                    family.Partner1.PrimaryMediaThumbnail = partnerThumbnails.TryGetValue(family.Partner1.Id, out var partner1Thumbnail)
-                        ? MediaThumbnailService.Load(partner1Thumbnail)
-                        : null;
+                {
+                    family.Partner1.PrimaryMediaThumbnail =
+                        partnerThumbnails.TryGetValue(family.Partner1.Id, out var partner1Thumbnail)
+                            ? partner1Thumbnail
+                            : null;
+                }
 
                 if (family.Partner2 is not null)
-                    family.Partner2.PrimaryMediaThumbnail = partnerThumbnails.TryGetValue(family.Partner2.Id, out var partner2Thumbnail)
-                        ? MediaThumbnailService.Load(partner2Thumbnail)
-                        : null;
+                {
+                    family.Partner2.PrimaryMediaThumbnail =
+                        partnerThumbnails.TryGetValue(family.Partner2.Id, out var partner2Thumbnail)
+                            ? partner2Thumbnail
+                            : null;
+                }
 
                 foreach (var childLink in family.Children)
                 {
                     if (childLink.Child is null)
                         continue;
 
-                    childLink.Child.PrimaryMediaThumbnail = partnerThumbnails.TryGetValue(childLink.Child.Id, out var childThumbnail)
-                        ? MediaThumbnailService.Load(childThumbnail)
-                        : null;
+                    childLink.Child.PrimaryMediaThumbnail =
+                        partnerThumbnails.TryGetValue(childLink.Child.Id, out var childThumbnail)
+                            ? childThumbnail
+                            : null;
                 }
             }
 
@@ -145,14 +129,6 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
     }
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();
-
-    partial void OnSelectedFamilyChanged(Family? value)
-    {
-        PrimaryMediaThumbnail?.Dispose();
-        PrimaryMediaThumbnail = value is not null && _primaryThumbnails.TryGetValue(value.Id, out var thumbnail)
-            ? MediaThumbnailService.Load(thumbnail)
-            : null;
-    }
 
     private void ApplyFilter()
     {
@@ -221,45 +197,29 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
             return;
         }
 
-        var childLinks = editor.BuildChildLinks();
+        var childLinks = editor.BuildChildLinks()
+            .Select(link => new FamilyChildLink(link.ChildId, link.Relationship))
+            .ToList();
+
         try
         {
-            await using var db = _database.CreateContext();
             Family family;
             if (editor.Id is null)
             {
                 family = new Family();
-                db.Families.Add(family);
             }
             else
             {
-                family = await db.Families.FirstAsync(f => f.Id == editor.Id.Value);
+                family = _allFamilies.FirstOrDefault(f => f.Id == editor.Id.Value)
+                    ?? new Family { Id = editor.Id.Value };
             }
 
             editor.ApplyTo(family);
-            await db.SaveChangesAsync();
-
-            var existingChildren = await db.FamilyChildren
-                .Where(child => child.FamilyId == family.Id)
-                .ToListAsync();
-            if (existingChildren.Count > 0)
-                db.FamilyChildren.RemoveRange(existingChildren);
-
-            foreach (var (childId, relationship) in childLinks)
-            {
-                db.FamilyChildren.Add(new FamilyChild
-                {
-                    FamilyId = family.Id,
-                    ChildId = childId,
-                    Relationship = relationship,
-                });
-            }
-
-            await db.SaveChangesAsync();
+            var id = await _repository.SaveFamilyAsync(family, childLinks);
 
             SelectedFamily = null;
             await LoadAsync();
-            SelectedFamily = Families.FirstOrDefault(f => f.Id == family.Id);
+            SelectedFamily = Families.FirstOrDefault(f => f.Id == id);
             _toasts.Success(editor.IsNew ? "Family created" : "Family saved", editor.PreviewName);
             _events.NotifyChanged();
         }
@@ -288,13 +248,7 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
 
         try
         {
-            await using var db = _database.CreateContext();
-            var family = await db.Families.FirstOrDefaultAsync(f => f.Id == id);
-            if (family is not null)
-            {
-                db.Families.Remove(family);
-                await db.SaveChangesAsync();
-            }
+            await _repository.DeleteFamilyAsync(id);
 
             SelectedFamily = null;
             await LoadAsync();

@@ -1,5 +1,6 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:converters="using:GeneStories.Converters"
              x:Class="GeneStories.App"
              xmlns:local="using:GeneStories"
              RequestedThemeVariant="Dark">
@@ -10,6 +11,7 @@
 
     <Application.Resources>
         <ResourceDictionary>
+            <converters:ByteArrayToImageConverter x:Key="ByteArrayToImage" />
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://GeneStories/Styles/Palette.axaml" />
             </ResourceDictionary.MergedDictionaries>

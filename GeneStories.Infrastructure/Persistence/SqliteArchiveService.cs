@@ -1,35 +1,37 @@
-using System.IO;
-using GeneStories.Models;
-using GeneStories.Services;
+using GeneStories.Application.Abstractions;
+using GeneStories.Application.Models;
+using GeneStories.Domain;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
-namespace GeneStories.Data;
+namespace GeneStories.Infrastructure.Persistence;
 
-public sealed record DatabaseResult(bool Success, string? Error = null)
+/// <summary>
+/// SQLite-backed implementation of the archive session.
+/// </summary>
+public sealed class SqliteArchiveService : IArchiveService
 {
-    public static DatabaseResult Ok() => new(true);
-    public static DatabaseResult Fail(string error) => new(false, error);
-}
+    private readonly ArchiveState _state;
+    private readonly IThumbnailService _thumbnails;
 
-public sealed record ArchiveStats(int People, int Families, int Places, int Media, int Children, int Photos);
+    public SqliteArchiveService(ArchiveState state, IThumbnailService thumbnails)
+    {
+        _state = state;
+        _thumbnails = thumbnails;
+    }
 
-public sealed class DatabaseService
-{
-    private readonly object _gate = new();
-
-    public string? CurrentPath { get; private set; }
-    public string? ArchiveName { get; private set; }
-    public bool IsOpen => CurrentPath is not null;
-    public string DatabaseName => CurrentPath is null ? string.Empty : Path.GetFileNameWithoutExtension(CurrentPath);
+    public bool IsOpen => _state.IsOpen;
+    public string? CurrentPath => _state.CurrentPath;
+    public string? ArchiveName => _state.ArchiveName;
+    public string DatabaseName => _state.DatabaseName;
 
     /// <summary>
     /// The folder beside the archive file where imported keepsakes are copied so
     /// that moving the archive together with this folder keeps media attached.
     /// </summary>
-    public string? LibraryDirectory => CurrentPath is null
+    public string? LibraryDirectory => _state.CurrentPath is null
         ? null
-        : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(CurrentPath)) ?? string.Empty, "GeneStories Library");
+        : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(_state.CurrentPath)) ?? string.Empty, "GeneStories Library");
 
     /// <summary>
     /// Copies a media file into the archive's library folder and returns the stored path.
@@ -94,31 +96,17 @@ public sealed class DatabaseService
         return firstHash.AsSpan().SequenceEqual(secondHash);
     }
 
-    public GenealogyDbContext CreateContext()
+    private GenealogyDbContext CreateContext()
     {
-        var path = CurrentPath ?? throw new InvalidOperationException("No archive is open.");
-        return CreateContextFor(path);
+        var path = _state.CurrentPath ?? throw new InvalidOperationException("No archive is open.");
+        return SqliteDbContextFactory.Create(path);
     }
 
-    private static GenealogyDbContext CreateContextFor(string path)
-    {
-        var connectionString = new SqliteConnectionStringBuilder
-        {
-            DataSource = path,
-            ForeignKeys = true,
-            // Keep the archive file unlocked between operations so it can be
-            // moved, renamed or deleted as soon as the archive is closed.
-            Pooling = false,
-        }.ToString();
-
-        var options = new DbContextOptionsBuilder<GenealogyDbContext>()
-            .UseSqlite(connectionString)
-            .Options;
-
-        return new GenealogyDbContext(options);
-    }
-
-    public async Task<DatabaseResult> CreateAsync(string path, string archiveName, bool seedSample, CancellationToken cancellationToken = default)
+    public async Task<OperationResult> CreateAsync(
+        string path,
+        string archiveName,
+        bool seedSample,
+        CancellationToken cancellationToken = default)
     {
         try
         {
@@ -129,7 +117,7 @@ public sealed class DatabaseService
             if (File.Exists(path))
                 File.Delete(path);
 
-            await using var db = CreateContextFor(path);
+            await using var db = SqliteDbContextFactory.Create(path);
             await db.Database.EnsureCreatedAsync(cancellationToken);
             await EnsureMediaAttachmentSchemaAsync(db, cancellationToken);
             await EnsurePersonSchemaAsync(db, cancellationToken);
@@ -140,47 +128,49 @@ public sealed class DatabaseService
             await EnsureMediaTagSchemaAsync(db, cancellationToken);
             await BackfillMediaThumbnailsAsync(db, cancellationToken);
 
-            db.ArchiveInfo.Add(new ArchiveInfo
-            {
-                Name = string.IsNullOrWhiteSpace(archiveName) ? Path.GetFileNameWithoutExtension(path) : archiveName.Trim(),
-                CreatedUtc = DateTime.UtcNow,
-            });
-            await db.SaveChangesAsync(cancellationToken);
-
             if (seedSample)
             {
                 var libraryDirectory = Path.Combine(directory ?? string.Empty, "GeneStories Library");
+                // The sample data seeds its own archive entry, so avoid duplicating it here.
                 await SampleData.SeedAsync(db, libraryDirectory);
             }
-
-            lock (_gate)
+            else
             {
-                CurrentPath = path;
-                ArchiveName = string.IsNullOrWhiteSpace(archiveName) ? Path.GetFileNameWithoutExtension(path) : archiveName.Trim();
+                db.ArchiveInfo.Add(new ArchiveInfo
+                {
+                    Name = string.IsNullOrWhiteSpace(archiveName) ? Path.GetFileNameWithoutExtension(path) : archiveName.Trim(),
+                    CreatedUtc = DateTime.UtcNow,
+                });
+                await db.SaveChangesAsync(cancellationToken);
             }
 
-            return DatabaseResult.Ok();
+            var resolvedName = string.IsNullOrWhiteSpace(archiveName)
+                ? Path.GetFileNameWithoutExtension(path)
+                : archiveName.Trim();
+            _state.SetOpen(path, resolvedName);
+
+            return OperationResult.Ok();
         }
         catch (Exception ex)
         {
-            return DatabaseResult.Fail($"The archive could not be created.\n\n{ex.Message}");
+            return OperationResult.Fail($"The archive could not be created.\n\n{ex.Message}");
         }
     }
 
-    public async Task<DatabaseResult> OpenAsync(string path, CancellationToken cancellationToken = default)
+    public async Task<OperationResult> OpenAsync(string path, CancellationToken cancellationToken = default)
     {
         try
         {
             if (!File.Exists(path))
-                return DatabaseResult.Fail("That file no longer exists. It may have been moved or renamed.");
+                return OperationResult.Fail("That file no longer exists. It may have been moved or renamed.");
 
             if (!IsSqliteDatabase(path))
-                return DatabaseResult.Fail("The selected file is not a SQLite database.");
+                return OperationResult.Fail("The selected file is not a SQLite database.");
 
-            await using (var probe = CreateContextFor(path))
+            await using (var probe = SqliteDbContextFactory.Create(path))
             {
                 if (!await probe.Database.CanConnectAsync(cancellationToken))
-                    return DatabaseResult.Fail("The database could not be opened. It may be locked or corrupted.");
+                    return OperationResult.Fail("The database could not be opened. It may be locked or corrupted.");
 
                 var tables = await probe.Database
                     .SqlQueryRaw<string>(
@@ -188,7 +178,7 @@ public sealed class DatabaseService
                     .ToListAsync(cancellationToken);
 
                 if (tables.Count > 0 && !tables.Contains("ArchiveInfo"))
-                    return DatabaseResult.Fail(
+                    return OperationResult.Fail(
                         "That file is a SQLite database, but it isn't a GeneStories archive. Choose a GeneStories archive file instead.");
 
                 if (tables.Count == 0)
@@ -213,18 +203,14 @@ public sealed class DatabaseService
                     await probe.SaveChangesAsync(cancellationToken);
                 }
 
-                lock (_gate)
-                {
-                    CurrentPath = path;
-                    ArchiveName = string.IsNullOrWhiteSpace(info.Name) ? fallbackName : info.Name;
-                }
+                _state.SetOpen(path, string.IsNullOrWhiteSpace(info.Name) ? fallbackName : info.Name);
             }
 
-            return DatabaseResult.Ok();
+            return OperationResult.Ok();
         }
         catch (Exception ex)
         {
-            return DatabaseResult.Fail($"The archive could not be opened.\n\n{ex.Message}");
+            return OperationResult.Fail($"The archive could not be opened.\n\n{ex.Message}");
         }
     }
 
@@ -523,7 +509,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MediaTags_MediaItemId_Name"" ON ""MediaTa
         }
     }
 
-    private static async Task BackfillMediaThumbnailsAsync(
+    private async Task BackfillMediaThumbnailsAsync(
         GenealogyDbContext db,
         CancellationToken cancellationToken)
     {
@@ -534,7 +520,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MediaTags_MediaItemId_Name"" ON ""MediaTa
         var changed = false;
         foreach (var item in media)
         {
-            var thumbnail = MediaThumbnailService.Create(item.FilePath);
+            var thumbnail = _thumbnails.Create(item.FilePath);
             if (thumbnail is null)
                 continue;
 
@@ -546,34 +532,27 @@ CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MediaTags_MediaItemId_Name"" ON ""MediaTa
             await db.SaveChangesAsync(cancellationToken);
     }
 
-    public void Close()
-    {
-        lock (_gate)
-        {
-            CurrentPath = null;
-            ArchiveName = null;
-        }
-    }
+    public void Close() => _state.Close();
 
-    public async Task<ArchiveStats> GetStatsAsync()
+    public async Task<ArchiveStats> GetStatsAsync(CancellationToken cancellationToken = default)
     {
         await using var db = CreateContext();
-        var people = await db.People.CountAsync();
-        var families = await db.Families.CountAsync();
-        var places = await db.Places.CountAsync();
-        var media = await db.MediaItems.CountAsync();
-        var children = await db.FamilyChildren.CountAsync();
-        var photos = await db.MediaItems.CountAsync(m => m.Type == MediaType.Image);
+        var people = await db.People.CountAsync(cancellationToken);
+        var families = await db.Families.CountAsync(cancellationToken);
+        var places = await db.Places.CountAsync(cancellationToken);
+        var media = await db.MediaItems.CountAsync(cancellationToken);
+        var children = await db.FamilyChildren.CountAsync(cancellationToken);
+        var photos = await db.MediaItems.CountAsync(m => m.Type == MediaType.Image, cancellationToken);
         return new ArchiveStats(people, families, places, media, children, photos);
     }
 
-    public async Task<bool> RenameArchiveAsync(string name)
+    public async Task<bool> RenameAsync(string name, CancellationToken cancellationToken = default)
     {
-        if (!IsOpen || string.IsNullOrWhiteSpace(name))
+        if (!_state.IsOpen || string.IsNullOrWhiteSpace(name))
             return false;
 
         await using var db = CreateContext();
-        var info = await db.ArchiveInfo.FirstOrDefaultAsync();
+        var info = await db.ArchiveInfo.FirstOrDefaultAsync(cancellationToken);
         if (info is null)
         {
             info = new ArchiveInfo { Name = name.Trim() };
@@ -584,15 +563,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MediaTags_MediaItemId_Name"" ON ""MediaTa
             info.Name = name.Trim();
         }
 
-        await db.SaveChangesAsync();
-        ArchiveName = name.Trim();
+        await db.SaveChangesAsync(cancellationToken);
+        _state.SetArchiveName(name.Trim());
         return true;
     }
 
-    public async Task<DatabaseResult> BackupAsync(string destinationPath)
+    public async Task<OperationResult> BackupAsync(string destinationPath, CancellationToken cancellationToken = default)
     {
-        if (!IsOpen)
-            return DatabaseResult.Fail("There is no open archive to back up.");
+        if (!_state.IsOpen)
+            return OperationResult.Fail("There is no open archive to back up.");
 
         try
         {
@@ -605,12 +584,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MediaTags_MediaItemId_Name"" ON ""MediaTa
 
             var destination = Path.GetFullPath(destinationPath);
             await using var db = CreateContext();
-            await db.Database.ExecuteSqlAsync($"VACUUM INTO {destination}");
-            return DatabaseResult.Ok();
+            await db.Database.ExecuteSqlAsync($"VACUUM INTO {destination}", cancellationToken);
+            return OperationResult.Ok();
         }
         catch (Exception ex)
         {
-            return DatabaseResult.Fail($"The backup could not be written.\n\n{ex.Message}");
+            return OperationResult.Fail($"The backup could not be written.\n\n{ex.Message}");
         }
     }
 

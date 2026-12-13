@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:GeneStories.ViewModels"
-             xmlns:models="using:GeneStories.Models"
+             xmlns:models="using:GeneStories.Domain"
              x:Class="GeneStories.Views.DashboardView"
              x:DataType="vm:DashboardViewModel">
 

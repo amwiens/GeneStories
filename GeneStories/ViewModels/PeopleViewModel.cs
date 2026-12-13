@@ -5,17 +5,16 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Avalonia.Media.Imaging;
-using GeneStories.Data;
-using GeneStories.Models;
+using GeneStories.Application.Abstractions;
+using GeneStories.Domain;
 using GeneStories.Services;
-using Microsoft.EntityFrameworkCore;
 
 namespace GeneStories.ViewModels;
 
 public partial class PeopleViewModel : ViewModelBase, IArchivePage
 {
-    private readonly DatabaseService _database;
+    private readonly IArchiveService _archive;
+    private readonly IArchiveRepository _repository;
     private readonly DialogService _dialogs;
     private readonly ToastService _toasts;
     private readonly ArchiveEvents _events;
@@ -24,9 +23,15 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
     private List<Place> _places = new();
     private Dictionary<int, byte[]> _primaryThumbnails = new();
 
-    public PeopleViewModel(DatabaseService database, DialogService dialogs, ToastService toasts, ArchiveEvents events)
+    public PeopleViewModel(
+        IArchiveService archive,
+        IArchiveRepository repository,
+        DialogService dialogs,
+        ToastService toasts,
+        ArchiveEvents events)
     {
-        _database = database;
+        _archive = archive;
+        _repository = repository;
         _dialogs = dialogs;
         _toasts = toasts;
         _events = events;
@@ -56,45 +61,26 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
     [ObservableProperty]
     public partial bool HasResults { get; set; }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPrimaryMediaThumbnail))]
-    public partial Bitmap? PrimaryMediaThumbnail { get; set; }
-
-    public bool HasPrimaryMediaThumbnail => PrimaryMediaThumbnail is not null;
-
     public bool HasSelection => SelectedPerson is not null;
 
     public async Task LoadAsync()
     {
-        if (!_database.IsOpen)
+        if (!_archive.IsOpen)
             return;
 
         IsLoading = true;
         var selectedId = SelectedPerson?.Id;
         try
         {
-            await using var db = _database.CreateContext();
-            _places = await db.Places.AsNoTracking().OrderBy(place => place.Name).ToListAsync();
-            _allPeople = await db.People.AsNoTracking()
-                .Include(person => person.BirthPlace)
-                .Include(person => person.DeathPlace)
-                .OrderBy(person => person.Surname)
-                .ThenBy(person => person.GivenName)
-                .ToListAsync();
-
-            var primaryLinks = await db.MediaAttachments.AsNoTracking()
-                .Include(link => link.MediaItem)
-                .Where(link => link.LinkType == MediaLinkType.Person && link.IsPrimary)
-                .ToListAsync();
-            _primaryThumbnails = primaryLinks
-                .Where(link => link.MediaItem?.Type == MediaType.Image && link.MediaItem.Thumbnail is not null)
-                .GroupBy(link => link.TargetId)
-                .ToDictionary(group => group.Key, group => group.First().MediaItem!.Thumbnail!);
+            var data = await _repository.GetPeoplePageAsync();
+            _places = data.Places.ToList();
+            _allPeople = data.People.ToList();
+            _primaryThumbnails = new Dictionary<int, byte[]>(data.PrimaryThumbnails);
 
             foreach (var person in _allPeople)
             {
                 person.PrimaryMediaThumbnail = _primaryThumbnails.TryGetValue(person.Id, out var thumbnail)
-                    ? MediaThumbnailService.Load(thumbnail)
+                    ? thumbnail
                     : null;
             }
 
@@ -112,14 +98,6 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
     }
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();
-
-    partial void OnSelectedPersonChanged(Person? value)
-    {
-        PrimaryMediaThumbnail?.Dispose();
-        PrimaryMediaThumbnail = value is not null && _primaryThumbnails.TryGetValue(value.Id, out var thumbnail)
-            ? MediaThumbnailService.Load(thumbnail)
-            : null;
-    }
 
     private void ApplyFilter()
     {
@@ -191,24 +169,23 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
 
         try
         {
-            await using var db = _database.CreateContext();
             Person person;
             if (editor.Id is null)
             {
                 person = new Person();
-                db.People.Add(person);
             }
             else
             {
-                person = await db.People.FirstAsync(p => p.Id == editor.Id.Value);
+                person = _allPeople.FirstOrDefault(p => p.Id == editor.Id.Value)
+                    ?? new Person { Id = editor.Id.Value };
             }
 
             editor.ApplyTo(person);
-            await db.SaveChangesAsync();
+            var id = await _repository.SavePersonAsync(person);
 
             SelectedPerson = null; // will be reselected in LoadAsync
             await LoadAsync();
-            SelectedPerson = People.FirstOrDefault(p => p.Id == person.Id);
+            SelectedPerson = People.FirstOrDefault(p => p.Id == id);
             _toasts.Success(editor.IsNew ? "Person added" : "Person saved", person.FullName);
             _events.NotifyChanged();
         }
@@ -237,13 +214,7 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
 
         try
         {
-            await using var db = _database.CreateContext();
-            var person = await db.People.FirstOrDefaultAsync(p => p.Id == id);
-            if (person is not null)
-            {
-                db.People.Remove(person);
-                await db.SaveChangesAsync();
-            }
+            await _repository.DeletePersonAsync(id);
 
             SelectedPerson = null;
             await LoadAsync();

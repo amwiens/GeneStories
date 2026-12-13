@@ -1,32 +1,32 @@
 using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using GeneStories.Data;
-using GeneStories.Models;
-using Microsoft.EntityFrameworkCore;
+using GeneStories.Application.Abstractions;
+using GeneStories.Domain;
 
 namespace GeneStories.ViewModels;
 
 public partial class DashboardViewModel : ViewModelBase, IArchivePage
 {
-    private readonly DatabaseService _database;
+    private readonly IArchiveService _archive;
+    private readonly IArchiveRepository _repository;
     private readonly Func<Task> _addPerson;
     private readonly Func<Task> _addFamily;
     private readonly Func<Task> _addPlace;
     private readonly Func<Task> _importMedia;
 
     public DashboardViewModel(
-        DatabaseService database,
+        IArchiveService archive,
+        IArchiveRepository repository,
         Func<Task> addPerson,
         Func<Task> addFamily,
         Func<Task> addPlace,
         Func<Task> importMedia)
     {
-        _database = database;
+        _archive = archive;
+        _repository = repository;
         _addPerson = addPerson;
         _addFamily = addFamily;
         _addPlace = addPlace;
@@ -93,16 +93,16 @@ public partial class DashboardViewModel : ViewModelBase, IArchivePage
 
     public async Task LoadAsync()
     {
-        if (!_database.IsOpen)
+        if (!_archive.IsOpen)
             return;
 
         IsLoading = true;
         try
         {
-            await using var db = _database.CreateContext();
+            var data = await _repository.GetDashboardAsync();
 
-            var archive = await db.ArchiveInfo.AsNoTracking().FirstOrDefaultAsync();
-            ArchiveName = archive?.Name ?? _database.DatabaseName;
+            var archive = data.Archive;
+            ArchiveName = archive?.Name ?? _archive.DatabaseName;
             ArchiveDescription = string.IsNullOrWhiteSpace(archive?.Description)
                 ? "A place for the people, places and stories that made you."
                 : archive!.Description!;
@@ -110,53 +110,35 @@ public partial class DashboardViewModel : ViewModelBase, IArchivePage
                 ? string.Empty
                 : $"Started {archive.CreatedUtc.ToLocalTime():d MMMM yyyy}";
 
-            var people = await db.People.AsNoTracking()
-                .OrderByDescending(person => person.UpdatedUtc)
-                .Take(5)
-                .Include(person => person.BirthPlace)
-                .ToListAsync();
+            PeopleCount = data.Stats.People;
+            FamilyCount = data.Stats.Families;
+            PlaceCount = data.Stats.Places;
+            MediaCount = data.Stats.Media;
+            ChildCount = data.Stats.Children;
+            PhotoCount = data.Stats.Photos;
+            GenerationCount = data.GenerationCount;
 
-            var places = await db.Places.AsNoTracking()
-                .OrderByDescending(place => place.UpdatedUtc)
-                .Take(4)
-                .ToListAsync();
-
-            var media = await db.MediaItems.AsNoTracking()
-                .OrderByDescending(item => item.AddedUtc)
-                .Take(4)
-                .ToListAsync();
-
-            PeopleCount = await db.People.CountAsync();
-            FamilyCount = await db.Families.CountAsync();
-            PlaceCount = await db.Places.CountAsync();
-            MediaCount = await db.MediaItems.CountAsync();
-            ChildCount = await db.FamilyChildren.CountAsync();
-            PhotoCount = await db.MediaItems.CountAsync(item => item.Type == MediaType.Image);
-
-            var datedRecords = await db.People.CountAsync(person =>
-                person.BirthDate != null || person.DeathDate != null);
+            var datedRecords = data.DatedPeople;
             CompletenessPercent = PeopleCount == 0 ? 0 : Math.Round(datedRecords * 100.0 / PeopleCount);
             CompletenessLabel = PeopleCount == 0 ? "No records yet" : $"{CompletenessPercent:0}% date completeness";
             CompletenessNote = PeopleCount == 0
                 ? "Add your first person to begin."
                 : $"{datedRecords} of {PeopleCount} people have a birth or death date.";
 
-            GenerationCount = await CalculateGenerationsAsync(db);
-
             WelcomeLine = PeopleCount == 0
                 ? "Begin with a person, a place, or a photograph."
                 : $"{PeopleCount} {(PeopleCount == 1 ? "person" : "people")} across {GenerationCount} {(GenerationCount == 1 ? "generation" : "generations")}, remembered in {PlaceCount} {(PlaceCount == 1 ? "place" : "places")}.";
 
             RecentPeople.Clear();
-            foreach (var person in people)
+            foreach (var person in data.RecentPeople)
                 RecentPeople.Add(person);
 
             RecentPlaces.Clear();
-            foreach (var place in places)
+            foreach (var place in data.RecentPlaces)
                 RecentPlaces.Add(place);
 
             RecentMedia.Clear();
-            foreach (var item in media)
+            foreach (var item in data.RecentMedia)
                 RecentMedia.Add(item);
 
             HasRecentPeople = RecentPeople.Count > 0;
@@ -180,59 +162,4 @@ public partial class DashboardViewModel : ViewModelBase, IArchivePage
 
     [RelayCommand]
     private Task ImportMediaAsync() => _importMedia();
-
-    private static async Task<int> CalculateGenerationsAsync(GenealogyDbContext db)
-    {
-        var links = await db.FamilyChildren.AsNoTracking()
-            .Select(link => new
-            {
-                link.ChildId,
-                Partner1Id = link.Family!.Partner1Id,
-                Partner2Id = link.Family!.Partner2Id,
-            })
-            .ToListAsync();
-
-        var parents = new Dictionary<int, List<int>>();
-        foreach (var link in links)
-        {
-            if (!parents.TryGetValue(link.ChildId, out var list))
-            {
-                list = new List<int>();
-                parents[link.ChildId] = list;
-            }
-
-            if (link.Partner1Id is { } first && !list.Contains(first))
-                list.Add(first);
-            if (link.Partner2Id is { } second && !list.Contains(second))
-                list.Add(second);
-        }
-
-        var memo = new Dictionary<int, int>();
-        var visiting = new HashSet<int>();
-
-        int Depth(int personId)
-        {
-            if (memo.TryGetValue(personId, out var cached))
-                return cached;
-            if (!visiting.Add(personId))
-                return 0;
-
-            var depth = 0;
-            if (parents.TryGetValue(personId, out var parentIds))
-            {
-                foreach (var parentId in parentIds)
-                    depth = Math.Max(depth, Depth(parentId) + 1);
-            }
-
-            visiting.Remove(personId);
-            memo[personId] = depth;
-            return depth;
-        }
-
-        var personIds = await db.People.AsNoTracking().Select(person => person.Id).ToListAsync();
-        if (personIds.Count == 0)
-            return 0;
-
-        return personIds.Max(Depth) + 1;
-    }
 }

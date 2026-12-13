@@ -5,17 +5,16 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Avalonia.Media.Imaging;
-using GeneStories.Data;
-using GeneStories.Models;
+using GeneStories.Application.Abstractions;
+using GeneStories.Domain;
 using GeneStories.Services;
-using Microsoft.EntityFrameworkCore;
 
 namespace GeneStories.ViewModels;
 
 public partial class PlacesViewModel : ViewModelBase, IArchivePage
 {
-    private readonly DatabaseService _database;
+    private readonly IArchiveService _archive;
+    private readonly IArchiveRepository _repository;
     private readonly DialogService _dialogs;
     private readonly ToastService _toasts;
     private readonly ArchiveEvents _events;
@@ -23,9 +22,15 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
     private List<Place> _allPlaces = new();
     private Dictionary<int, byte[]> _primaryThumbnails = new();
 
-    public PlacesViewModel(DatabaseService database, DialogService dialogs, ToastService toasts, ArchiveEvents events)
+    public PlacesViewModel(
+        IArchiveService archive,
+        IArchiveRepository repository,
+        DialogService dialogs,
+        ToastService toasts,
+        ArchiveEvents events)
     {
-        _database = database;
+        _archive = archive;
+        _repository = repository;
         _dialogs = dialogs;
         _toasts = toasts;
         _events = events;
@@ -55,38 +60,27 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
     [ObservableProperty]
     public partial bool HasResults { get; set; }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPrimaryMediaThumbnail))]
-    public partial Bitmap? PrimaryMediaThumbnail { get; set; }
-
-    public bool HasPrimaryMediaThumbnail => PrimaryMediaThumbnail is not null;
-
     public bool HasSelection => SelectedPlace is not null;
 
     public async Task LoadAsync()
     {
-        if (!_database.IsOpen)
+        if (!_archive.IsOpen)
             return;
 
         IsLoading = true;
         var selectedId = SelectedPlace?.Id;
         try
         {
-            await using var db = _database.CreateContext();
-            _allPlaces = await db.Places.AsNoTracking()
-                .Include(place => place.OwnerPlace)
-                .Include(place => place.Details)
-                .OrderBy(place => place.Name)
-                .ToListAsync();
+            var data = await _repository.GetPlacesPageAsync();
+            _allPlaces = data.Places.ToList();
+            _primaryThumbnails = new Dictionary<int, byte[]>(data.PrimaryThumbnails);
 
-            var primaryLinks = await db.MediaAttachments.AsNoTracking()
-                .Include(link => link.MediaItem)
-                .Where(link => link.LinkType == MediaLinkType.Place && link.IsPrimary)
-                .ToListAsync();
-            _primaryThumbnails = primaryLinks
-                .Where(link => link.MediaItem?.Type == MediaType.Image && link.MediaItem.Thumbnail is not null)
-                .GroupBy(link => link.TargetId)
-                .ToDictionary(group => group.Key, group => group.First().MediaItem!.Thumbnail!);
+            foreach (var place in _allPlaces)
+            {
+                place.PrimaryMediaThumbnail = _primaryThumbnails.TryGetValue(place.Id, out var thumbnail)
+                    ? thumbnail
+                    : null;
+            }
 
             ApplyFilter();
 
@@ -102,14 +96,6 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
     }
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();
-
-    partial void OnSelectedPlaceChanged(Place? value)
-    {
-        PrimaryMediaThumbnail?.Dispose();
-        PrimaryMediaThumbnail = value is not null && _primaryThumbnails.TryGetValue(value.Id, out var thumbnail)
-            ? MediaThumbnailService.Load(thumbnail)
-            : null;
-    }
 
     private void ApplyFilter()
     {
@@ -192,24 +178,23 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
 
         try
         {
-            await using var db = _database.CreateContext();
             Place place;
             if (editor.Id is null)
             {
                 place = new Place();
-                db.Places.Add(place);
             }
             else
             {
-                place = await db.Places.FirstAsync(p => p.Id == editor.Id.Value);
+                place = _allPlaces.FirstOrDefault(p => p.Id == editor.Id.Value)
+                    ?? new Place { Id = editor.Id.Value };
             }
 
             editor.ApplyTo(place);
-            await db.SaveChangesAsync();
+            var id = await _repository.SavePlaceAsync(place);
 
             SelectedPlace = null;
             await LoadAsync();
-            var selectedId = selectOwnerId ?? place.OwnerPlaceId ?? place.Id;
+            var selectedId = selectOwnerId ?? place.OwnerPlaceId ?? id;
             SelectedPlace = Places.FirstOrDefault(p => p.Id == selectedId);
             _toasts.Success(editor.IsNew ? "Place added" : "Place saved", editor.PreviewName);
             _events.NotifyChanged();
@@ -239,13 +224,7 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
 
         try
         {
-            await using var db = _database.CreateContext();
-            var place = await db.Places.FirstOrDefaultAsync(p => p.Id == id);
-            if (place is not null)
-            {
-                db.Places.Remove(place);
-                await db.SaveChangesAsync();
-            }
+            await _repository.DeletePlaceAsync(id);
 
             SelectedPlace = null;
             await LoadAsync();

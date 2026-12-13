@@ -1,23 +1,13 @@
-using System.IO;
-using System.Linq;
 using System.Text.Json;
+using GeneStories.Application.Abstractions;
+using GeneStories.Application.Models;
 
-namespace GeneStories.Services;
+namespace GeneStories.Infrastructure.Settings;
 
-public sealed class RecentArchive
-{
-    public string Path { get; set; } = string.Empty;
-    public string Name { get; set; } = string.Empty;
-    public DateTime LastOpenedUtc { get; set; } = DateTime.UtcNow;
-}
-
-public sealed class AppSettings
-{
-    public string Theme { get; set; } = "Dark";
-    public List<RecentArchive> RecentArchives { get; set; } = new();
-}
-
-public sealed class SettingsService
+/// <summary>
+/// Stores user preferences in a small JSON file under the application data folder.
+/// </summary>
+public sealed class JsonSettingsStore : ISettingsStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -28,7 +18,7 @@ public sealed class SettingsService
     private readonly string _settingsPath;
     private readonly object _gate = new();
 
-    public SettingsService()
+    public JsonSettingsStore()
     {
         var folder = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
