@@ -211,7 +211,13 @@ public sealed partial class MediaCardViewModel : ObservableObject, IDisposable
     public string AddedLabel => Item.AddedUtc.ToLocalTime().ToString("d MMM yyyy");
     public bool FileExists => Item.FileExists;
     public Bitmap? Thumbnail { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasViewerImage))]
+    public partial Bitmap? ViewerImage { get; private set; }
+
     public bool HasThumbnail => Thumbnail is not null;
+    public bool HasViewerImage => ViewerImage is not null;
     public bool IsImage => Item.Type == MediaType.Image;
 
     public Geometry TypeIcon => Item.Type switch
@@ -264,6 +270,31 @@ public sealed partial class MediaCardViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void Select() => _select(this);
 
-    public void Dispose() => Thumbnail?.Dispose();
+    public void LoadViewerImage()
+    {
+        if (!IsImage || !FileExists || ViewerImage is not null)
+            return;
+
+        try
+        {
+            ViewerImage = new Bitmap(Item.FilePath);
+        }
+        catch (Exception)
+        {
+            ViewerImage = null;
+        }
+    }
+
+    public void ClearViewerImage()
+    {
+        ViewerImage?.Dispose();
+        ViewerImage = null;
+    }
+
+    public void Dispose()
+    {
+        ClearViewerImage();
+        Thumbnail?.Dispose();
+    }
 }
 

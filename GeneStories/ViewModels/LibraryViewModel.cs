@@ -28,6 +28,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
     private List<FamilyOption> _familyTargets = new() { FamilyOption.None };
     private List<PlaceOption> _placeTargets = new() { PlaceOption.None };
     private int? _selectedMediaId;
+    private bool _isDetailsOpen;
 
     public LibraryViewModel(
         IArchiveService archive,
@@ -49,6 +50,8 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
 
     public ObservableCollection<MediaCardViewModel> Cards { get; } = new();
     public IReadOnlyList<MediaFilterOption> FilterOptions => OptionLists.MediaFilters;
+    public event Action? DetailsRequested;
+    public event Action? DetailsClosed;
     public ObservableCollection<TagFilterOption> TagFilterOptions { get; } = new() { TagFilterOption.All };
 
     [ObservableProperty]
@@ -151,6 +154,9 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         }
 
         _selectedMediaId = value.Id;
+        if (_isDetailsOpen)
+            value.LoadViewerImage();
+
         var editor = new MediaEditorViewModel(value.Item, RemoveAttachmentAsync, TogglePrimaryAttachmentAsync, RemoveTagAsync)
         {
             PersonTargets = _personTargets,
@@ -165,6 +171,24 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
     }
 
     private void SelectCard(MediaCardViewModel card) => SelectedCard = card;
+
+    [RelayCommand]
+    private void OpenDetails(MediaCardViewModel? card)
+    {
+        if (card is null || !Cards.Contains(card))
+            return;
+
+        _isDetailsOpen = true;
+        SelectedCard = card;
+        card.LoadViewerImage();
+        DetailsRequested?.Invoke();
+    }
+
+    public void CloseDetails()
+    {
+        _isDetailsOpen = false;
+        SelectedCard?.ClearViewerImage();
+    }
 
     private void RebuildTagFilters(IEnumerable<MediaItem> media)
     {
@@ -353,8 +377,10 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
             await _repository.DeleteMediaAsync(Editor.Id);
 
             _selectedMediaId = null;
+            CloseDetails();
             SelectedCard = null;
             Editor = null;
+            DetailsClosed?.Invoke();
             await LoadAsync();
             _toasts.Success("Removed from library", title);
             _events.NotifyChanged();
