@@ -1,0 +1,55 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+			 xmlns:vm="using:GeneStories.ViewModels"
+			 x:Class="GeneStories.Views.PlaceDetailView"
+			 x:DataType="vm:PlaceDetailViewModel">
+  <Grid Background="{DynamicResource GsAppBackgroundBrush}" RowDefinitions="Auto,*">
+	<Border Grid.Row="0" Padding="34,24,34,18">
+	  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+		<Button Classes="secondary" Command="{Binding GoBackCommand}" VerticalAlignment="Center"><StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="icon small" Data="M19 12H5 M12 19l-7-7 7-7"/><TextBlock Text="Places"/></StackPanel></Button>
+		<StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center"><TextBlock Classes="eyebrow" Text="PLACE DETAIL"/><TextBlock Classes="h1" Text="{Binding Place.Name}" TextTrimming="CharacterEllipsis"/></StackPanel>
+		<Border Grid.Column="2" Classes="chip" VerticalAlignment="Center" Padding="11,6"><TextBlock Classes="caption" Text="{Binding Place.TypeLabel}"/></Border>
+	  </Grid>
+	</Border>
+	<Grid Grid.Row="1" ColumnDefinitions="1.25*,*" ColumnSpacing="20" Margin="34,0,34,30">
+	  <Border Classes="card" Padding="18" ClipToBounds="True">
+		<Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+		  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="section-label" Text="LOCATION MAP"/><TextBlock Grid.Column="1" Classes="caption" Text="{Binding Place.CoordinatesLabel}"/></Grid>
+		  <Border Grid.Row="1" Classes="map" CornerRadius="14" ClipToBounds="True">
+			<Grid>
+			  <Path Stretch="Fill" Stroke="{DynamicResource GsBorderStrongBrush}" StrokeThickness="2" Opacity="0.55" Data="M-30 90 C 70 40, 130 120, 220 78 S 370 30, 470 84 S 610 110, 720 50"/>
+			  <Path Stretch="Fill" Stroke="{DynamicResource GsBorderStrongBrush}" StrokeThickness="2" Opacity="0.38" Data="M-20 240 C 80 190, 160 270, 250 220 S 410 180, 500 235 S 640 260, 730 205"/>
+			  <Path Stretch="Fill" Stroke="{DynamicResource GsBorderBrush}" StrokeThickness="2" Opacity="0.55" Data="M130 -20 C 170 60, 110 120, 160 210 S 205 330, 160 430"/>
+			  <Path Stretch="Fill" Stroke="{DynamicResource GsBorderBrush}" StrokeThickness="2" Opacity="0.45" Data="M520 -20 C 470 60, 540 140, 490 220 S 455 340, 510 430"/>
+			  <Border Width="58" Height="58" CornerRadius="29" Background="{DynamicResource GsAccentBrush}" Opacity="0.16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+			  <Path Classes="icon accent" Width="38" Height="38" HorizontalAlignment="Center" VerticalAlignment="Center" Data="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/>
+			  <Border Classes="chip" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14" Padding="10,6"><TextBlock Classes="caption" Text="{Binding Place.Name}"/></Border>
+			</Grid>
+		  </Border>
+		  <StackPanel Grid.Row="2" Spacing="3" Margin="4,0"><TextBlock Classes="field-label" Text="COORDINATES"/><TextBlock Classes="body" Text="{Binding Place.CoordinatesLabel}"/></StackPanel>
+		</Grid>
+	  </Border>
+	  <Border Grid.Column="1" Classes="card" Padding="0" ClipToBounds="True">
+		<Grid RowDefinitions="*,Auto">
+		<ScrollViewer Grid.Row="0"><StackPanel Margin="26,24,26,28" Spacing="22">
+		  <StackPanel Spacing="5"><TextBlock Classes="section-label" Text="PLACE DETAILS"/><TextBlock Classes="h2" Text="{Binding Place.Name}" TextWrapping="Wrap"/></StackPanel>
+		  <Border Classes="divider"/>
+		  <StackPanel Spacing="12">
+			<TextBlock Classes="section-label" Text="IDENTITY"/>
+			<Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+			  <StackPanel Spacing="4"><TextBlock Classes="field-label" Text="Place name"/><TextBlock Classes="body" Text="{Binding Place.Name}" TextWrapping="Wrap"/></StackPanel>
+			  <StackPanel Grid.Column="1" Spacing="4"><TextBlock Classes="field-label" Text="Type"/><TextBlock Classes="body" Text="{Binding Place.TypeLabel}"/></StackPanel>
+			</Grid>
+			<StackPanel Spacing="4"><TextBlock Classes="field-label" Text="Part of"/><TextBlock Classes="body" Text="{Binding OwnerName}" TextWrapping="Wrap"/></StackPanel>
+			<StackPanel Spacing="4"><TextBlock Classes="field-label" Text="Address"/><TextBlock Classes="body" Text="{Binding Place.Address, TargetNullValue=No address recorded.}" TextWrapping="Wrap"/></StackPanel>
+		  </StackPanel>
+		  <StackPanel Spacing="10"><TextBlock Classes="section-label" Text="NOTES"/><TextBlock Classes="body" Text="{Binding Place.Notes, TargetNullValue=No notes recorded.}" TextWrapping="Wrap"/></StackPanel>
+		</StackPanel></ScrollViewer>
+		<Border Grid.Row="1" BorderBrush="{DynamicResource GsBorderBrush}" BorderThickness="0,1,0,0" Padding="18,12" Background="{DynamicResource GsSurfaceAltBrush}">
+		  <Grid ColumnDefinitions="Auto,*,Auto"><Button Classes="danger" Command="{Binding DeleteCommand}"><StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="icon small danger" Data="M3 6h18 M8 6V4h8v2 M19 6l-1 14H6L5 6 M10 11v6 M14 11v6"/><TextBlock Text="Delete"/></StackPanel></Button><Button Grid.Column="2" Classes="primary" Command="{Binding EditCommand}"><StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="icon small" Stroke="{DynamicResource GsAccentTextBrush}" Data="M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/><TextBlock Text="Edit details" FontWeight="SemiBold"/></StackPanel></Button></Grid>
+		</Border>
+		</Grid>
+	  </Border>
+	</Grid>
+  </Grid>
+</UserControl>

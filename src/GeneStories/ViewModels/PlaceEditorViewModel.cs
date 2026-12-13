@@ -14,10 +14,14 @@ public partial class PlaceEditorViewModel : ObservableObject
         Id = place?.Id;
         Name = place?.Name ?? string.Empty;
         SelectedType = OptionLists.PlaceTypeFor(place?.Type ?? PlaceType.City);
-        OwnerPlaceOptions = OptionLists.BuildPlaceOptions(places ?? Array.Empty<Place>());
-        SelectedOwnerPlace = ownerPlace is null
-            ? OwnerPlaceOptions.FirstOrDefault(option => option.Value?.Id == place?.OwnerPlaceId) ?? PlaceOption.None
-            : OwnerPlaceOptions.FirstOrDefault(option => option.Value?.Id == ownerPlace.Id) ?? PlaceOption.None;
+        var allPlaces = (places ?? Array.Empty<Place>()).ToList();
+        var selectedOwner = ownerPlace ?? allPlaces.FirstOrDefault(candidate => candidate.Id == place?.OwnerPlaceId);
+        SelectedOwnerPlace = selectedOwner is null
+            ? PlaceOption.None
+            : new PlaceOption(selectedOwner, selectedOwner.Name);
+        IsDetail = selectedOwner is not null;
+        OwnerName = selectedOwner?.Name ?? string.Empty;
+        Address = place?.Address ?? string.Empty;
         LatitudeText = place?.Latitude?.ToString("0.######", CultureInfo.InvariantCulture) ?? string.Empty;
         LongitudeText = place?.Longitude?.ToString("0.######", CultureInfo.InvariantCulture) ?? string.Empty;
         Notes = place?.Notes ?? string.Empty;
@@ -25,9 +29,12 @@ public partial class PlaceEditorViewModel : ObservableObject
 
     public int? Id { get; }
     public bool IsNew => Id is null;
-    public string KindLabel => IsNew ? "New place" : "Place record";
+    public string KindLabel => IsDetail
+        ? IsNew ? "New place detail" : "Place detail"
+        : IsNew ? "New place" : "Place record";
     public IReadOnlyList<PlaceTypeOption> Types => OptionLists.PlaceTypes;
-    public IReadOnlyList<PlaceOption> OwnerPlaceOptions { get; }
+    public bool IsDetail { get; }
+    public string OwnerName { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PreviewName))]
@@ -55,6 +62,9 @@ public partial class PlaceEditorViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ValidationMessage))]
     [NotifyPropertyChangedFor(nameof(CanSave))]
     public partial string LongitudeText { get; set; }
+
+    [ObservableProperty]
+    public partial string Address { get; set; }
 
     [ObservableProperty]
     public partial string Notes { get; set; }
@@ -128,6 +138,8 @@ public partial class PlaceEditorViewModel : ObservableObject
         place.Name = Name.Trim();
         place.Type = SelectedType.Value;
         place.OwnerPlaceId = SelectedOwnerPlace.Value?.Id;
+        if (IsDetail)
+            place.Address = string.IsNullOrWhiteSpace(Address) ? null : Address.Trim();
         place.Notes = string.IsNullOrWhiteSpace(Notes) ? null : Notes.Trim();
 
         if (TryParseCoordinates(out var latitude, out var longitude))

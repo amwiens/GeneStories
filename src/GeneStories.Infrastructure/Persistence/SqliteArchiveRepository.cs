@@ -547,6 +547,7 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         target.OwnerPlaceId = source.OwnerPlaceId;
         target.Latitude = source.Latitude;
         target.Longitude = source.Longitude;
+        target.Address = source.Address;
         target.Notes = source.Notes;
         target.UpdatedUtc = source.UpdatedUtc;
     }
