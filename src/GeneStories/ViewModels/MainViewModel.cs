@@ -58,6 +58,13 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         MediaDetailPage = new MediaDetailViewModel(LibraryPage, () => CurrentPage = LibraryPage);
         LibraryPage.DetailsRequested += () => CurrentPage = MediaDetailPage;
         LibraryPage.DetailsClosed += () => CurrentPage = LibraryPage;
+        WebsiteDetailPage = new WebsiteDetailViewModel(LibraryPage, () => LibraryPage.CloseWebsiteDetails());
+        WebsiteSubPageDetailPage = new WebsiteSubPageDetailViewModel(LibraryPage);
+        WebsiteAttachmentsPage = new WebsiteAttachmentsViewModel(LibraryPage, ReturnFromWebsiteAttachments);
+        LibraryPage.WebsiteDetailsRequested += isSubPage =>
+            CurrentPage = isSubPage ? WebsiteSubPageDetailPage : WebsiteDetailPage;
+        LibraryPage.WebsiteAttachmentsRequested += () => CurrentPage = WebsiteAttachmentsPage;
+        LibraryPage.WebsiteDetailsClosed += () => CurrentPage = LibraryPage;
 
         Dashboard = new DashboardViewModel(
             archive,
@@ -107,6 +114,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public PlaceDetailViewModel PlaceDetailPage { get; }
     public LibraryViewModel LibraryPage { get; }
     public MediaDetailViewModel MediaDetailPage { get; }
+    public WebsiteDetailViewModel WebsiteDetailPage { get; }
+    public WebsiteSubPageDetailViewModel WebsiteSubPageDetailPage { get; }
+    public WebsiteAttachmentsViewModel WebsiteAttachmentsPage { get; }
     public SettingsViewModel SettingsPage { get; }
     public ObservableCollection<NavigationItem> NavigationItems { get; }
     public ObservableCollection<RecentArchiveItemViewModel> RecentArchives { get; } = new();
@@ -413,6 +423,13 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     {
         await NavigateToAsync("library");
         LibraryPage.AddMediaCommand.Execute(null);
+    }
+
+    private void ReturnFromWebsiteAttachments()
+    {
+        CurrentPage = LibraryPage.WebsiteEditor?.Website.OwnerSiteId is null
+            ? WebsiteDetailPage
+            : WebsiteSubPageDetailPage;
     }
 
     private async Task RefreshCountsAsync()

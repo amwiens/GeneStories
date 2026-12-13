@@ -45,6 +45,18 @@ public interface IArchiveRepository
         MediaAttachment attachment,
         CancellationToken cancellationToken = default);
 
+    Task<int> AddWebsiteAsync(Website website, CancellationToken cancellationToken = default);
+
+    Task UpdateWebsiteAsync(Website website, CancellationToken cancellationToken = default);
+
+    Task DeleteWebsiteAsync(int websiteId, CancellationToken cancellationToken = default);
+
+    Task<bool> WebsiteUrlExistsAsync(string url, int? exceptId = null, CancellationToken cancellationToken = default);
+
+    Task<bool> AddWebsiteAttachmentAsync(WebsiteAttachment attachment, CancellationToken cancellationToken = default);
+
+    Task RemoveWebsiteAttachmentAsync(int attachmentId, CancellationToken cancellationToken = default);
+
     Task RemoveAttachmentAsync(int attachmentId, CancellationToken cancellationToken = default);
 
     Task TogglePrimaryAttachmentAsync(int attachmentId, CancellationToken cancellationToken = default);

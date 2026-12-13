@@ -126,6 +126,7 @@ public sealed class SqliteArchiveService : IArchiveService
             await EnsureMediaPrimarySchemaAsync(db, cancellationToken);
             await EnsureMediaDateSchemaAsync(db, cancellationToken);
             await EnsureMediaTagSchemaAsync(db, cancellationToken);
+            await EnsureWebsiteSchemaAsync(db, cancellationToken);
             await BackfillMediaThumbnailsAsync(db, cancellationToken);
 
             if (seedSample)
@@ -191,6 +192,7 @@ public sealed class SqliteArchiveService : IArchiveService
                 await EnsureMediaPrimarySchemaAsync(probe, cancellationToken);
                 await EnsureMediaDateSchemaAsync(probe, cancellationToken);
                 await EnsureMediaTagSchemaAsync(probe, cancellationToken);
+                await EnsureWebsiteSchemaAsync(probe, cancellationToken);
                 await BackfillMediaThumbnailsAsync(probe, cancellationToken);
 
                 var info = await probe.ArchiveInfo.FirstOrDefaultAsync(cancellationToken);
@@ -212,6 +214,58 @@ public sealed class SqliteArchiveService : IArchiveService
         {
             return OperationResult.Fail($"The archive could not be opened.\n\n{ex.Message}");
         }
+    }
+
+    private static async Task EnsureWebsiteSchemaAsync(
+        GenealogyDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var connection = (SqliteConnection)db.Database.GetDbConnection();
+        if (connection.State != System.Data.ConnectionState.Open)
+            await connection.OpenAsync(cancellationToken);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = @"
+CREATE TABLE IF NOT EXISTS ""Websites"" (
+    ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_Websites"" PRIMARY KEY AUTOINCREMENT,
+    ""Url"" TEXT NOT NULL,
+    ""Name"" TEXT NOT NULL DEFAULT '',
+    ""Content"" TEXT NULL,
+    ""OwnerSiteId"" INTEGER NULL,
+    CONSTRAINT ""FK_Websites_Websites_OwnerSiteId"" FOREIGN KEY (""OwnerSiteId"") REFERENCES ""Websites"" (""Id"") ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS ""IX_Websites_OwnerSiteId"" ON ""Websites"" (""OwnerSiteId"");
+CREATE TABLE IF NOT EXISTS ""WebsiteAttachments"" (
+    ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_WebsiteAttachments"" PRIMARY KEY AUTOINCREMENT,
+    ""WebsiteId"" INTEGER NOT NULL,
+    ""LinkType"" INTEGER NOT NULL,
+    ""TargetId"" INTEGER NOT NULL,
+    ""Caption"" TEXT NULL,
+    CONSTRAINT ""FK_WebsiteAttachments_Websites_WebsiteId"" FOREIGN KEY (""WebsiteId"") REFERENCES ""Websites"" (""Id"") ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ""IX_WebsiteAttachments_WebsiteId_LinkType_TargetId""
+    ON ""WebsiteAttachments"" (""WebsiteId"", ""LinkType"", ""TargetId"");";
+        await command.ExecuteNonQueryAsync(cancellationToken);
+
+        var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using (var columnsCommand = connection.CreateCommand())
+        {
+            columnsCommand.CommandText = "PRAGMA table_info(\"Websites\");";
+            await using var reader = await columnsCommand.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+                columns.Add(reader.GetString(1));
+        }
+
+        if (!columns.Contains("Name"))
+        {
+            await using var alterCommand = connection.CreateCommand();
+            alterCommand.CommandText = "ALTER TABLE \"Websites\" ADD COLUMN \"Name\" TEXT NOT NULL DEFAULT '';";
+            await alterCommand.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        await using var backfillCommand = connection.CreateCommand();
+        backfillCommand.CommandText = "UPDATE \"Websites\" SET \"Name\" = \"Url\" WHERE \"Name\" IS NULL OR TRIM(\"Name\") = '';";
+        await backfillCommand.ExecuteNonQueryAsync(cancellationToken);
     }
 
     private static async Task EnsureMediaAttachmentSchemaAsync(

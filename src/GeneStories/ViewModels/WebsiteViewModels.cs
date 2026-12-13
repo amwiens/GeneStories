@@ -1,0 +1,151 @@
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GeneStories.Domain;
+
+namespace GeneStories.ViewModels;
+
+public sealed partial class WebsiteCardViewModel : ObservableObject
+{
+    private readonly Action<WebsiteCardViewModel> _open;
+
+    public WebsiteCardViewModel(Website website, Action<WebsiteCardViewModel> open)
+    {
+        Website = website;
+        _open = open;
+    }
+
+    public Website Website { get; }
+    public int Id => Website.Id;
+    public string Url => Website.Url;
+    public string DisplayName => string.IsNullOrWhiteSpace(Website.Name) ? Website.Url : Website.Name;
+    public string ContentSummary => string.IsNullOrWhiteSpace(Website.Content) ? "No content" : Website.Content!;
+    public string KindLabel => Website.OwnerSiteId.HasValue ? "Subpage" : "Website";
+    public bool IsMainWebsite => Website.OwnerSiteId is null;
+    public int SubPageCount => Website.SubPages.Count;
+    public string SubPageSummary => SubPageCount == 1 ? "1 subpage" : $"{SubPageCount} subpages";
+
+    [RelayCommand]
+    private void Open() => _open(this);
+}
+
+public sealed partial class WebsiteAttachmentViewModel : ObservableObject
+{
+    private readonly Func<WebsiteAttachmentViewModel, Task> _remove;
+
+    public WebsiteAttachmentViewModel(WebsiteAttachment attachment, Func<WebsiteAttachmentViewModel, Task> remove)
+    {
+        Attachment = attachment;
+        _remove = remove;
+    }
+
+    public WebsiteAttachment Attachment { get; }
+    public string TargetLabel => Attachment.TargetLabel;
+    public string TargetKind => Attachment.TargetKind;
+    public string Caption => string.IsNullOrWhiteSpace(Attachment.Caption) ? "No note" : Attachment.Caption!;
+
+    [RelayCommand]
+    private Task RemoveAsync() => _remove(this);
+}
+
+public sealed partial class WebsiteEditorViewModel : ObservableObject
+{
+    public WebsiteEditorViewModel(
+        Website website,
+        Func<WebsiteCardViewModel, Task> openSubPage,
+        Func<WebsiteAttachmentViewModel, Task> removeAttachment,
+        Action<WebsiteCardViewModel> openWebsite)
+    {
+        Website = website;
+        OpenSubPage = openSubPage;
+        Attachments = new ObservableCollection<WebsiteAttachmentViewModel>(
+            website.Attachments.Select(attachment => new WebsiteAttachmentViewModel(attachment, removeAttachment)));
+        SubPages = new ObservableCollection<WebsiteCardViewModel>(
+            website.SubPages.Select(subPage => new WebsiteCardViewModel(subPage, openWebsite)));
+        SelectedAttachmentKind = OptionLists.AttachmentKinds[0];
+        SelectedPerson = PersonOption.None;
+        SelectedFamily = FamilyOption.None;
+        SelectedPlace = PlaceOption.None;
+        Url = website.Url;
+        Name = website.Name;
+        Content = website.Content ?? string.Empty;
+    }
+
+    public Website Website { get; }
+    public int Id => Website.Id;
+    public bool IsNew => Id == 0;
+    public string DisplayName => string.IsNullOrWhiteSpace(Name) ? Url : Name;
+    public string OwnerSiteLabel => Website.OwnerSite is null
+        ? string.Empty
+        : string.IsNullOrWhiteSpace(Website.OwnerSite.Name) ? Website.OwnerSite.Url : Website.OwnerSite.Name;
+    public ObservableCollection<WebsiteAttachmentViewModel> Attachments { get; }
+    public ObservableCollection<WebsiteCardViewModel> SubPages { get; }
+    public Func<WebsiteCardViewModel, Task> OpenSubPage { get; }
+    public IReadOnlyList<AttachmentKindOption> AttachmentKinds => OptionLists.AttachmentKinds;
+    public List<PersonOption> PersonTargets { get; set; } = new() { PersonOption.None };
+    public List<FamilyOption> FamilyTargets { get; set; } = new() { FamilyOption.None };
+    public List<PlaceOption> PlaceTargets { get; set; } = new() { PlaceOption.None };
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSave))]
+    [NotifyPropertyChangedFor(nameof(DisplayName))]
+    public partial string Url { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSave))]
+    [NotifyPropertyChangedFor(nameof(DisplayName))]
+    public partial string Name { get; set; }
+
+    [ObservableProperty]
+    public partial string Content { get; set; }
+
+    [ObservableProperty]
+    public partial string AttachmentCaption { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowPersonTarget))]
+    [NotifyPropertyChangedFor(nameof(ShowFamilyTarget))]
+    [NotifyPropertyChangedFor(nameof(ShowPlaceTarget))]
+    [NotifyPropertyChangedFor(nameof(CanAttach))]
+    public partial AttachmentKindOption SelectedAttachmentKind { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanAttach))]
+    public partial PersonOption SelectedPerson { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanAttach))]
+    public partial FamilyOption SelectedFamily { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanAttach))]
+    public partial PlaceOption SelectedPlace { get; set; }
+
+    public bool CanSave => !string.IsNullOrWhiteSpace(Url) && !string.IsNullOrWhiteSpace(Name);
+    public bool CanAttach => SelectedAttachmentKind?.Key switch
+    {
+        "person" => SelectedPerson.Value is not null,
+        "family" => SelectedFamily.Value is not null,
+        "place" => SelectedPlace.Value is not null,
+        _ => false,
+    };
+    public bool ShowPersonTarget => SelectedAttachmentKind?.Key == "person";
+    public bool ShowFamilyTarget => SelectedAttachmentKind?.Key == "family";
+    public bool ShowPlaceTarget => SelectedAttachmentKind?.Key == "place";
+    public string AttachmentSummary => Attachments.Count switch
+    {
+        0 => "Not linked to anyone yet",
+        1 => "Linked to 1 record",
+        _ => $"Linked to {Attachments.Count} records",
+    };
+    public bool HasAttachments => Attachments.Count > 0;
+    public bool HasSubPages => SubPages.Count > 0;
+    public string SubPageSummary => SubPages.Count switch
+    {
+        0 => "No subpages yet",
+        1 => "1 subpage",
+        _ => $"{SubPages.Count} subpages",
+    };
+}

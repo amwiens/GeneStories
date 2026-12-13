@@ -4,6 +4,10 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -16,6 +20,18 @@ namespace GeneStories.ViewModels;
 
 public partial class LibraryViewModel : ViewModelBase, IArchivePage
 {
+    private static readonly HttpClient WebsiteHttpClient = CreateWebsiteHttpClient();
+    private const int MaximumWebsiteTitleResponseCharacters = 512 * 1024;
+
+    private static HttpClient CreateWebsiteHttpClient()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+        client.DefaultRequestHeaders.Accept.ParseAdd("text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+        return client;
+    }
+
     private readonly IArchiveService _archive;
     private readonly IArchiveRepository _repository;
     private readonly IThumbnailService _thumbnails;
@@ -24,10 +40,12 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
     private readonly ArchiveEvents _events;
 
     private readonly List<MediaCardViewModel> _allCards = new();
+    private readonly List<WebsiteCardViewModel> _allWebsiteCards = new();
     private List<PersonOption> _personTargets = new() { PersonOption.None };
     private List<FamilyOption> _familyTargets = new() { FamilyOption.None };
     private List<PlaceOption> _placeTargets = new() { PlaceOption.None };
     private int? _selectedMediaId;
+    private int? _selectedWebsiteId;
     private bool _isDetailsOpen;
 
     public LibraryViewModel(
@@ -49,9 +67,13 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
     }
 
     public ObservableCollection<MediaCardViewModel> Cards { get; } = new();
+    public ObservableCollection<WebsiteCardViewModel> WebsiteCards { get; } = new();
     public IReadOnlyList<MediaFilterOption> FilterOptions => OptionLists.MediaFilters;
     public event Action? DetailsRequested;
     public event Action? DetailsClosed;
+    public event Action<bool>? WebsiteDetailsRequested;
+    public event Action? WebsiteAttachmentsRequested;
+    public event Action? WebsiteDetailsClosed;
     public ObservableCollection<TagFilterOption> TagFilterOptions { get; } = new() { TagFilterOption.All };
 
     [ObservableProperty]
@@ -72,6 +94,9 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
     public partial MediaEditorViewModel? Editor { get; set; }
 
     [ObservableProperty]
+    public partial WebsiteEditorViewModel? WebsiteEditor { get; set; }
+
+    [ObservableProperty]
     public partial bool IsLoading { get; set; }
 
     [ObservableProperty]
@@ -85,6 +110,9 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
 
     [ObservableProperty]
     public partial bool HasCards { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasWebsites { get; set; }
 
     [ObservableProperty]
     public partial string SelectedMediaHeader { get; set; } = "Library";
@@ -102,10 +130,13 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         {
             SelectedCard = null;
             Editor = null;
+            WebsiteEditor = null;
             foreach (var card in _allCards)
                 card.Dispose();
             _allCards.Clear();
             Cards.Clear();
+            _allWebsiteCards.Clear();
+            WebsiteCards.Clear();
 
             var data = await _repository.GetLibraryAsync();
 
@@ -115,6 +146,15 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
 
             foreach (var item in data.Media)
                 _allCards.Add(new MediaCardViewModel(item, SelectCard));
+
+            foreach (var website in data.Websites)
+            {
+                var card = new WebsiteCardViewModel(website, OpenWebsiteCard);
+                _allWebsiteCards.Add(card);
+                if (website.OwnerSiteId is null)
+                    WebsiteCards.Add(card);
+            }
+            HasWebsites = WebsiteCards.Count > 0;
 
             RebuildTagFilters(data.Media);
             ApplyFilter();
@@ -188,6 +228,297 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
     {
         _isDetailsOpen = false;
         SelectedCard?.ClearViewerImage();
+    }
+
+    [RelayCommand]
+    private void AddWebsite()
+    {
+        OpenWebsiteRecord(new Website());
+    }
+
+    [RelayCommand]
+    private void AddSubPage()
+    {
+        if (WebsiteEditor is null || WebsiteEditor.IsNew)
+            return;
+
+        OpenWebsiteRecord(new Website
+        {
+            OwnerSiteId = WebsiteEditor.Id,
+            OwnerSite = WebsiteEditor.Website,
+        });
+    }
+
+    private void OpenWebsiteCard(WebsiteCardViewModel card) => OpenWebsiteRecord(card.Website);
+
+    public void OpenWebsiteById(int websiteId)
+    {
+        var card = _allWebsiteCards.FirstOrDefault(item => item.Id == websiteId);
+        if (card is not null)
+            OpenWebsiteRecord(card.Website);
+    }
+
+    private void OpenWebsiteRecord(Website website)
+    {
+        var editor = new WebsiteEditorViewModel(website, OpenWebsiteSubPageAsync, RemoveWebsiteAttachmentAsync, OpenWebsiteCard)
+        {
+            PersonTargets = _personTargets,
+            FamilyTargets = _familyTargets,
+            PlaceTargets = _placeTargets,
+        };
+        WebsiteEditor = editor;
+        _selectedWebsiteId = website.Id;
+        WebsiteDetailsRequested?.Invoke(website.OwnerSiteId.HasValue);
+    }
+
+    private Task OpenWebsiteSubPageAsync(WebsiteCardViewModel card)
+    {
+        OpenWebsiteRecord(card.Website);
+        return Task.CompletedTask;
+    }
+
+    public void CloseWebsiteDetails()
+    {
+        WebsiteEditor = null;
+        WebsiteDetailsClosed?.Invoke();
+    }
+
+    [RelayCommand]
+    private void OpenWebsiteAttachments()
+    {
+        if (WebsiteEditor is not null && !WebsiteEditor.IsNew)
+            WebsiteAttachmentsRequested?.Invoke();
+    }
+
+    [RelayCommand]
+    private async Task LookupWebsiteNameAsync()
+    {
+        if (WebsiteEditor is null)
+            return;
+
+        var url = WebsiteEditor.Url.Trim();
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            await _dialogs.ShowErrorAsync("Website URL is invalid", "Enter a complete web address starting with http:// or https:// before looking up its title.");
+            return;
+        }
+
+        try
+        {
+            WebsiteEditor.Name = await LookupWebsiteNameFromTitleAsync(uri);
+            _toasts.Success("Website title found", WebsiteEditor.Name);
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync("Could not look up website title", ex.Message);
+        }
+    }
+
+    private static async Task<string> LookupWebsiteNameFromTitleAsync(Uri uri)
+    {
+        using var response = await WebsiteHttpClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead);
+        if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+        {
+            throw new InvalidOperationException(
+                "This website refused the title lookup request (403 Forbidden). Enter the website name manually; some sites block automated requests even when opened in a browser.");
+        }
+        response.EnsureSuccessStatusCode();
+
+        await using var stream = await response.Content.ReadAsStreamAsync();
+        using var reader = new StreamReader(stream);
+        var html = new StringBuilder();
+        var buffer = new char[8192];
+        while (html.Length < MaximumWebsiteTitleResponseCharacters)
+        {
+            var count = await reader.ReadAsync(buffer, 0, Math.Min(buffer.Length, MaximumWebsiteTitleResponseCharacters - html.Length));
+            if (count == 0)
+                break;
+            html.Append(buffer, 0, count);
+        }
+
+        var titleMatch = Regex.Match(html.ToString(), @"<title\b[^>]*>(?<title>.*?)</title\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        if (!titleMatch.Success)
+            throw new InvalidOperationException("The page did not include a title within the first 512 KB of content.");
+
+        var title = Regex.Replace(titleMatch.Groups["title"].Value, "<[^>]+>", string.Empty);
+        title = Regex.Replace(WebUtility.HtmlDecode(title), @"\s+", " ").Trim();
+        if (string.IsNullOrWhiteSpace(title))
+            throw new InvalidOperationException("The page title is empty.");
+        if (title.Length > 300)
+            title = title[..300];
+        return title;
+    }
+
+    [RelayCommand]
+    private async Task SaveWebsiteAsync()
+    {
+        if (WebsiteEditor is null)
+            return;
+
+        var editor = WebsiteEditor;
+        var url = editor.Url.Trim();
+        var name = editor.Name.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            await _dialogs.ShowErrorAsync("Website name is required", "Enter a name or look it up from the page title.");
+            return;
+        }
+        if (name.Length > 300 || url.Length > 2048)
+        {
+            await _dialogs.ShowErrorAsync("Website details are too long", "The name must be 300 characters or fewer and the URL must be 2048 characters or fewer.");
+            return;
+        }
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var parsed) ||
+            (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps))
+        {
+            await _dialogs.ShowErrorAsync("Website URL is invalid", "Enter a complete web address starting with http:// or https://.");
+            return;
+        }
+
+        try
+        {
+            if (await _repository.WebsiteUrlExistsAsync(url, editor.IsNew ? null : editor.Id))
+            {
+                await _dialogs.ShowErrorAsync("Website already exists", "That URL is already saved in this archive.");
+                return;
+            }
+
+            editor.Website.Url = url;
+            editor.Website.Name = name;
+            editor.Website.Content = string.IsNullOrWhiteSpace(editor.Content) ? null : editor.Content.Trim();
+            var id = editor.IsNew
+                ? await _repository.AddWebsiteAsync(editor.Website)
+                : await SaveExistingWebsiteAsync(editor.Website);
+
+            await LoadAsync();
+            OpenWebsiteById(id);
+            _toasts.Success("Website saved", url);
+            _events.NotifyChanged();
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync("Could not save website", ex.Message);
+        }
+    }
+
+    private async Task<int> SaveExistingWebsiteAsync(Website website)
+    {
+        await _repository.UpdateWebsiteAsync(website);
+        return website.Id;
+    }
+
+    [RelayCommand]
+    private async Task DeleteWebsiteAsync()
+    {
+        if (WebsiteEditor is null || WebsiteEditor.IsNew)
+            return;
+
+        var website = WebsiteEditor.Website;
+        var parentId = website.OwnerSiteId;
+        if (!await _dialogs.ConfirmAsync("Remove website?", $"“{website.Url}” will be removed from the library.", "Remove website", destructive: true))
+            return;
+
+        try
+        {
+            await _repository.DeleteWebsiteAsync(website.Id);
+            await LoadAsync();
+            if (parentId is { } ownerId)
+                OpenWebsiteById(ownerId);
+            else
+                CloseWebsiteDetails();
+            _toasts.Success("Website removed", website.Url);
+            _events.NotifyChanged();
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync("Could not remove website", ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    private async Task AttachWebsiteAsync()
+    {
+        var editor = WebsiteEditor;
+        if (editor is null || editor.IsNew)
+            return;
+        if (!editor.CanAttach)
+        {
+            _toasts.Error("Choose a record to link", "Select the person, family or place this website belongs to.");
+            return;
+        }
+
+        var attachment = new WebsiteAttachment
+        {
+            WebsiteId = editor.Id,
+            Caption = string.IsNullOrWhiteSpace(editor.AttachmentCaption) ? null : editor.AttachmentCaption.Trim(),
+        };
+        switch (editor.SelectedAttachmentKind.Key)
+        {
+            case "person":
+                attachment.LinkType = MediaLinkType.Person;
+                attachment.TargetId = editor.SelectedPerson.Value!.Id;
+                break;
+            case "family":
+                attachment.LinkType = MediaLinkType.Family;
+                attachment.TargetId = editor.SelectedFamily.Value!.Id;
+                break;
+            case "place":
+                attachment.LinkType = MediaLinkType.Place;
+                attachment.TargetId = editor.SelectedPlace.Value!.Id;
+                break;
+        }
+
+        try
+        {
+            if (!await _repository.AddWebsiteAttachmentAsync(attachment))
+            {
+                _toasts.Show("Already linked", "That record is already attached to this website.");
+                return;
+            }
+            var id = editor.Id;
+            await LoadAsync();
+            OpenWebsiteById(id);
+            _toasts.Success("Website linked");
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync("Could not link website", ex.Message);
+        }
+    }
+
+    private async Task RemoveWebsiteAttachmentAsync(WebsiteAttachmentViewModel attachment)
+    {
+        if (WebsiteEditor is null)
+            return;
+        var id = WebsiteEditor.Id;
+        try
+        {
+            await _repository.RemoveWebsiteAttachmentAsync(attachment.Attachment.Id);
+            await LoadAsync();
+            OpenWebsiteById(id);
+            _toasts.Success("Website link removed");
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync("Could not remove website link", ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenWebsiteUrlAsync()
+    {
+        if (WebsiteEditor is null || !Uri.TryCreate(WebsiteEditor.Url, UriKind.Absolute, out var uri))
+            return;
+        try
+        {
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+            await Task.CompletedTask;
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync("Could not open website", ex.Message);
+        }
     }
 
     private void RebuildTagFilters(IEnumerable<MediaItem> media)

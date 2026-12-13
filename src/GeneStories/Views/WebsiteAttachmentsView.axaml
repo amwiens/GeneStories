@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GeneStories.ViewModels"
+             x:Class="GeneStories.Views.WebsiteAttachmentsView"
+             x:DataType="vm:WebsiteAttachmentsViewModel">
+  <Grid Background="{DynamicResource GsAppBackgroundBrush}" RowDefinitions="Auto,*">
+    <Border Grid.Row="0" Padding="34,24,34,18">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+        <Button Classes="secondary" Command="{Binding GoBackCommand}" VerticalAlignment="Center"><StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="icon small" Data="M19 12H5 M12 19l-7-7 7-7"/><TextBlock Text="Back"/></StackPanel></Button>
+        <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center"><TextBlock Classes="eyebrow" Text="WEBSITE ATTACHMENTS"/><TextBlock Classes="h1" Text="{Binding Library.WebsiteEditor.DisplayName}" TextTrimming="CharacterEllipsis"/></StackPanel>
+        <Button Grid.Column="2" Classes="secondary" Command="{Binding Library.OpenWebsiteUrlCommand}" VerticalAlignment="Center"><TextBlock Text="Open website"/></Button>
+      </Grid>
+    </Border>
+    <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="20" Margin="34,0,34,30">
+      <Border Classes="card" Padding="22"><StackPanel Spacing="14">
+        <StackPanel Spacing="4"><TextBlock Classes="section-label" Text="LINKED RECORDS"/><TextBlock Classes="caption" Text="{Binding Library.WebsiteEditor.AttachmentSummary}"/></StackPanel>
+        <ItemsControl ItemsSource="{Binding Library.WebsiteEditor.Attachments}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:WebsiteAttachmentViewModel"><Border Classes="inset" Margin="0,0,0,8" Padding="12"><Grid ColumnDefinitions="*,Auto" ColumnSpacing="10"><StackPanel Spacing="3"><TextBlock Text="{Binding TargetLabel}" FontSize="12" FontWeight="SemiBold"/><TextBlock Text="{Binding TargetKind}" Classes="caption"/><TextBlock Text="{Binding Caption}" Classes="caption" TextWrapping="Wrap"/></StackPanel><Button Grid.Column="1" Classes="icon-button" Width="30" Height="30" Command="{Binding RemoveCommand}" ToolTip.Tip="Remove link"><Path Classes="icon small danger" Data="M18 6 6 18 M6 6l12 12"/></Button></Grid></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+        <TextBlock Classes="caption" Text="No records linked yet." IsVisible="{Binding !Library.WebsiteEditor.HasAttachments}"/>
+      </StackPanel></Border>
+      <Border Grid.Column="1" Classes="card" Padding="22"><StackPanel Spacing="14">
+        <TextBlock Classes="section-label" Text="ADD A LINK"/>
+        <Grid ColumnDefinitions="120,*" ColumnSpacing="10"><ComboBox Classes="compact" ItemsSource="{Binding Library.WebsiteEditor.AttachmentKinds}" SelectedItem="{Binding Library.WebsiteEditor.SelectedAttachmentKind, Mode=TwoWay}"/><Grid Grid.Column="1"><ComboBox Classes="compact" ItemsSource="{Binding Library.WebsiteEditor.PersonTargets}" SelectedItem="{Binding Library.WebsiteEditor.SelectedPerson, Mode=TwoWay}" IsVisible="{Binding Library.WebsiteEditor.ShowPersonTarget}"/><ComboBox Classes="compact" ItemsSource="{Binding Library.WebsiteEditor.FamilyTargets}" SelectedItem="{Binding Library.WebsiteEditor.SelectedFamily, Mode=TwoWay}" IsVisible="{Binding Library.WebsiteEditor.ShowFamilyTarget}"/><ComboBox Classes="compact" ItemsSource="{Binding Library.WebsiteEditor.PlaceTargets}" SelectedItem="{Binding Library.WebsiteEditor.SelectedPlace, Mode=TwoWay}" IsVisible="{Binding Library.WebsiteEditor.ShowPlaceTarget}"/></Grid></Grid>
+        <TextBox Classes="compact" PlaceholderText="Optional note" Text="{Binding Library.WebsiteEditor.AttachmentCaption, Mode=TwoWay}"/>
+        <Button Classes="primary" Command="{Binding Library.AttachWebsiteCommand}" IsEnabled="{Binding Library.WebsiteEditor.CanAttach}" HorizontalAlignment="Left"><TextBlock Text="Link record"/></Button>
+        <TextBlock Classes="caption" Text="A record can only be linked once to this website. Website links do not have a primary flag." TextWrapping="Wrap"/>
+      </StackPanel></Border>
+    </Grid>
+  </Grid>
+</UserControl>
