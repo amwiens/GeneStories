@@ -1,0 +1,122 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:GeneStories.ViewModels"
+        x:Class="GeneStories.Views.Dialogs.PersonEditorDialog"
+        x:DataType="vm:PersonEditorViewModel"
+        Width="760"
+        Height="760"
+        MinWidth="640"
+        MinHeight="560"
+        CanResize="True"
+        ShowInTaskbar="False"
+        WindowDecorations="None"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource GsSurfaceBrush}"
+        FontFamily="{DynamicResource GsBodyFont}">
+
+    <Border BorderBrush="{DynamicResource GsWindowBorderBrush}" BorderThickness="1">
+        <Grid RowDefinitions="Auto,*,Auto">
+
+            <Border Grid.Row="0" Height="52" Padding="22,0,12,0" PointerPressed="OnHeaderPressed">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Path Classes="icon small accent"
+                          Data="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75"
+                          Margin="0,0,12,0" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding KindLabel}"
+                               FontFamily="{DynamicResource GsDisplayFont}"
+                               FontSize="20"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource GsTextPrimaryBrush}"
+                               VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Classes="caption close" Click="OnCancelClick" ToolTip.Tip="Close">
+                        <Path Classes="icon small" Stroke="{DynamicResource GsTextSecondaryBrush}" Data="M18 6 6 18 M6 6l12 12" />
+                    </Button>
+                </Grid>
+            </Border>
+            <Border Grid.Row="0" Height="1" VerticalAlignment="Bottom" Background="{DynamicResource GsBorderBrush}" />
+
+            <ScrollViewer Grid.Row="1">
+                <StackPanel Margin="28,24,28,22" Spacing="22">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="15">
+                        <Border Classes="avatar large" Width="58" Height="58" CornerRadius="20">
+                            <TextBlock Text="{Binding Initials}"
+                                       FontFamily="{DynamicResource GsDisplayFont}"
+                                       FontSize="20"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource GsAccentBrush}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                            <TextBlock Classes="h2" Text="{Binding PreviewName}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="caption" Text="{Binding LifespanPreview}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Classes="divider" />
+
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="section-label" Text="NAME" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="field-label" Text="Given name" />
+                                <TextBox PlaceholderText="Eleanor" Text="{Binding GivenName, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="6">
+                                <TextBlock Classes="field-label" Text="Surname" />
+                                <TextBox PlaceholderText="Ashford" Text="{Binding Surname, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="field-label" Text="Known as" />
+                                <TextBox PlaceholderText="A nickname or preferred name" Text="{Binding Nickname, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="6">
+                                <TextBlock Classes="field-label" Text="Sex" />
+                                <ComboBox ItemsSource="{Binding SexOptions}" SelectedItem="{Binding SelectedSex, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="section-label" Text="LIFE &amp; PLACES" />
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="field-label" Text="Born" />
+                                <TextBox PlaceholderText="e.g. 9 Jun 1882" Text="{Binding BirthDate, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="6">
+                                <TextBlock Classes="field-label" Text="Birthplace" />
+                                <ComboBox ItemsSource="{Binding PlaceOptions}" SelectedItem="{Binding SelectedBirthPlace, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Spacing="6">
+                                <TextBlock Classes="field-label" Text="Died" />
+                                <TextBox PlaceholderText="Leave blank if living" Text="{Binding DeathDate, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="6">
+                                <TextBlock Classes="field-label" Text="Place of death" />
+                                <ComboBox ItemsSource="{Binding PlaceOptions}" SelectedItem="{Binding SelectedDeathPlace, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+
+                </StackPanel>
+            </ScrollViewer>
+
+            <Border Grid.Row="2" BorderBrush="{DynamicResource GsBorderBrush}" BorderThickness="0,1,0,0" Padding="28,15" Background="{DynamicResource GsSurfaceAltBrush}">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                    <TextBlock Classes="caption" VerticalAlignment="Center" Text="{Binding ValidationMessage}" TextTrimming="CharacterEllipsis" />
+                    <Button Grid.Column="1" Classes="ghost" Content="Cancel" Click="OnCancelClick" />
+                    <Button Grid.Column="2" Classes="primary" MinWidth="120" Click="OnSaveClick" IsEnabled="{Binding CanSave}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Path Classes="icon small" Stroke="{DynamicResource GsAccentTextBrush}" Data="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z M17 21v-8H7v8 M7 3v5h8" />
+                            <TextBlock Text="Save person" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

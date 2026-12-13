@@ -1,0 +1,123 @@
+using GeneStories.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace GeneStories.Data;
+
+public class GenealogyDbContext : DbContext
+{
+    public GenealogyDbContext(DbContextOptions<GenealogyDbContext> options)
+        : base(options)
+    {
+    }
+
+    public DbSet<Person> People => Set<Person>();
+    public DbSet<Family> Families => Set<Family>();
+    public DbSet<FamilyChild> FamilyChildren => Set<FamilyChild>();
+    public DbSet<Place> Places => Set<Place>();
+    public DbSet<MediaItem> MediaItems => Set<MediaItem>();
+    public DbSet<MediaAttachment> MediaAttachments => Set<MediaAttachment>();
+    public DbSet<MediaTag> MediaTags => Set<MediaTag>();
+    public DbSet<ArchiveInfo> ArchiveInfo => Set<ArchiveInfo>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Person>(entity =>
+        {
+            entity.Property(p => p.GivenName).HasMaxLength(120);
+            entity.Property(p => p.Surname).HasMaxLength(160);
+            entity.Property(p => p.Nickname).HasMaxLength(120);
+            entity.Property(p => p.BirthDate).HasMaxLength(80);
+            entity.Property(p => p.DeathDate).HasMaxLength(80);
+            entity.HasIndex(p => p.Surname);
+            entity.HasIndex(p => p.GivenName);
+
+            entity.HasOne(p => p.BirthPlace)
+                .WithMany()
+                .HasForeignKey(p => p.BirthPlaceId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(p => p.DeathPlace)
+                .WithMany()
+                .HasForeignKey(p => p.DeathPlaceId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<Family>(entity =>
+        {
+            entity.Property(f => f.MarriageDate).HasMaxLength(80);
+
+            entity.HasOne(f => f.Partner1)
+                .WithMany(p => p.FamiliesAsPartner1)
+                .HasForeignKey(f => f.Partner1Id)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(f => f.Partner2)
+                .WithMany(p => p.FamiliesAsPartner2)
+                .HasForeignKey(f => f.Partner2Id)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(f => f.MarriagePlace)
+                .WithMany()
+                .HasForeignKey(f => f.MarriagePlaceId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<FamilyChild>(entity =>
+        {
+            entity.HasOne(fc => fc.Family)
+                .WithMany(f => f.Children)
+                .HasForeignKey(fc => fc.FamilyId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(fc => fc.Child)
+                .WithMany(p => p.ChildLinks)
+                .HasForeignKey(fc => fc.ChildId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(fc => new { fc.FamilyId, fc.ChildId }).IsUnique();
+        });
+
+        modelBuilder.Entity<Place>(entity =>
+        {
+            entity.Property(p => p.Name).HasMaxLength(200);
+            entity.HasIndex(p => p.Name);
+            entity.HasOne(p => p.OwnerPlace)
+                .WithMany(p => p.Details)
+                .HasForeignKey(p => p.OwnerPlaceId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<MediaItem>(entity =>
+        {
+            entity.Property(m => m.Title).HasMaxLength(240);
+            entity.Property(m => m.FilePath).HasMaxLength(1024);
+            entity.Property(m => m.DateText).HasMaxLength(200);
+            entity.HasMany(m => m.Attachments)
+                .WithOne(a => a.MediaItem)
+                .HasForeignKey(a => a.MediaItemId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasMany(m => m.Tags)
+                .WithOne(t => t.MediaItem)
+                .HasForeignKey(t => t.MediaItemId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<MediaAttachment>(entity =>
+        {
+            entity.Property(a => a.LinkType).HasConversion<int>();
+            entity.HasIndex(a => new { a.MediaItemId, a.LinkType, a.TargetId }).IsUnique();
+        });
+
+        modelBuilder.Entity<MediaTag>(entity =>
+        {
+            entity.Property(t => t.Name).HasMaxLength(80);
+            entity.HasIndex(t => new { t.MediaItemId, t.Name }).IsUnique();
+        });
+
+        modelBuilder.Entity<ArchiveInfo>(entity =>
+        {
+            entity.Property(a => a.Name).HasMaxLength(200);
+        });
+    }
+}

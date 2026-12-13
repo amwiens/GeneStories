@@ -1,0 +1,518 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia.Media;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GeneStories.Data;
+using GeneStories.Services;
+
+namespace GeneStories.ViewModels;
+
+public partial class MainViewModel : ViewModelBase, IDisposable
+{
+    private static readonly IBrush SuccessBrush = new SolidColorBrush(Color.Parse("#7FC8A3"));
+    private static readonly IBrush ErrorBrush = new SolidColorBrush(Color.Parse("#E08F80"));
+    private static readonly IBrush WarningBrush = new SolidColorBrush(Color.Parse("#E0B36A"));
+    private static readonly IBrush InfoBrush = new SolidColorBrush(Color.Parse("#C9A45C"));
+
+    private readonly DatabaseService _database;
+    private readonly SettingsService _settings;
+    private readonly DialogService _dialogs;
+    private readonly ThemeService _theme;
+    private readonly ToastService _toasts;
+    private readonly ArchiveEvents _events;
+    private readonly DispatcherTimer _toastTimer;
+    private bool _suppressNavigation;
+
+    public MainViewModel(
+        DatabaseService database,
+        SettingsService settings,
+        DialogService dialogs,
+        ThemeService theme,
+        ToastService toasts,
+        ArchiveEvents events)
+    {
+        _database = database;
+        _settings = settings;
+        _dialogs = dialogs;
+        _theme = theme;
+        _toasts = toasts;
+        _events = events;
+
+        PeoplePage = new PeopleViewModel(database, dialogs, toasts, events);
+        FamiliesPage = new FamiliesViewModel(database, dialogs, toasts, events);
+        PlacesPage = new PlacesViewModel(database, dialogs, toasts, events);
+        LibraryPage = new LibraryViewModel(database, dialogs, toasts, events);
+
+        Dashboard = new DashboardViewModel(
+            database,
+            OpenPeopleAndCreateAsync,
+            OpenFamiliesAndCreateAsync,
+            OpenPlacesAndCreateAsync,
+            OpenLibraryAndImportAsync);
+
+        SettingsPage = new SettingsViewModel(
+            database,
+            dialogs,
+            theme,
+            toasts,
+            CreateArchiveAsync,
+            OpenArchiveAsync,
+            CloseArchiveAsync,
+            RefreshShellAsync);
+
+        NavigationItems = new ObservableCollection<NavigationItem>
+        {
+            new("dashboard", "Overview", "Your archive at a glance", Icons.Dashboard),
+            new("people", "People", "Every life in the story", Icons.People),
+            new("families", "Families", "Partners and children", Icons.Family),
+            new("places", "Places", "The ground beneath the story", Icons.Place),
+            new("library", "Library", "Photographs and keepsakes", Icons.Library),
+            new("settings", "Settings", "Appearance and archive", Icons.Settings),
+        };
+
+        IsDark = theme.IsDark;
+        _theme.ThemeChanged += OnThemeChanged;
+        _toasts.Shown += OnToastShown;
+        _events.Changed += OnArchiveChanged;
+
+        _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4.5) };
+        _toastTimer.Tick += (_, _) =>
+        {
+            _toastTimer.Stop();
+            IsToastVisible = false;
+        };
+    }
+
+    public DashboardViewModel Dashboard { get; }
+    public PeopleViewModel PeoplePage { get; }
+    public FamiliesViewModel FamiliesPage { get; }
+    public PlacesViewModel PlacesPage { get; }
+    public LibraryViewModel LibraryPage { get; }
+    public SettingsViewModel SettingsPage { get; }
+    public ObservableCollection<NavigationItem> NavigationItems { get; }
+    public ObservableCollection<RecentArchiveItemViewModel> RecentArchives { get; } = new();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsWelcome))]
+    [NotifyPropertyChangedFor(nameof(WindowTitle))]
+    public partial bool IsDatabaseOpen { get; set; }
+
+    [ObservableProperty]
+    public partial ViewModelBase? CurrentPage { get; set; }
+
+    [ObservableProperty]
+    public partial NavigationItem? SelectedNavigation { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WindowTitle))]
+    public partial string ArchiveName { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string ArchivePath { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string ArchiveFileName { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string ArchiveInitials { get; set; } = "GS";
+
+    [ObservableProperty]
+    public partial bool IsDark { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
+    public partial string BusyMessage { get; set; } = "Working…";
+
+    [ObservableProperty]
+    public partial bool HasRecentArchives { get; set; }
+
+    [ObservableProperty]
+    public partial string ToastMessage { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string ToastDetail { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasToastDetail))]
+    public partial string ToastKindLabel { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool IsToastVisible { get; set; }
+
+    [ObservableProperty]
+    public partial Geometry ToastIcon { get; set; } = Icons.Info;
+
+    [ObservableProperty]
+    public partial IBrush ToastAccent { get; set; } = InfoBrush;
+
+    public bool IsWelcome => !IsDatabaseOpen;
+    public bool HasToastDetail => !string.IsNullOrWhiteSpace(ToastDetail);
+    public string WindowTitle => IsDatabaseOpen && !string.IsNullOrWhiteSpace(ArchiveName)
+        ? $"{ArchiveName} — GeneStories"
+        : "GeneStories — A family story archive";
+
+    public Task InitializeAsync()
+    {
+        RefreshRecentArchives();
+        IsDark = _theme.IsDark;
+        return Task.CompletedTask;
+    }
+
+    partial void OnSelectedNavigationChanged(NavigationItem? value)
+    {
+        if (_suppressNavigation || value is null || !IsDatabaseOpen)
+            return;
+
+        _ = LoadPageAsync(value);
+    }
+
+    partial void OnArchiveNameChanged(string value)
+    {
+        if (IsDatabaseOpen)
+            ArchiveInitials = TextUtil.Initials(value);
+    }
+
+    [RelayCommand]
+    private async Task CreateArchiveAsync()
+    {
+        var request = await _dialogs.ShowNewArchiveDialogAsync();
+        if (request is null)
+            return;
+
+        var suggested = $"{TextUtil.Slugify(request.Name)}.db";
+        var path = await _dialogs.PickNewArchivePathAsync(suggested);
+        if (string.IsNullOrWhiteSpace(path))
+            return;
+
+        if (File.Exists(path))
+        {
+            var overwrite = await _dialogs.ConfirmAsync(
+                "Replace existing file?",
+                "A file already exists at that location. Creating a new archive will replace it permanently.",
+                "Replace file",
+                destructive: true);
+            if (!overwrite)
+                return;
+        }
+
+        IsBusy = true;
+        BusyMessage = "Creating your archive…";
+        try
+        {
+            var result = await _database.CreateAsync(path, request.Name, request.SeedSample);
+            if (!result.Success)
+            {
+                await _dialogs.ShowErrorAsync("Archive could not be created", result.Error ?? "Unknown error");
+                return;
+            }
+
+            await EnterArchiveAsync(path, _database.ArchiveName ?? request.Name);
+            _toasts.Success("Your archive is ready", request.Name);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenArchiveAsync()
+    {
+        var path = await _dialogs.PickArchiveToOpenAsync();
+        if (string.IsNullOrWhiteSpace(path))
+            return;
+
+        await OpenArchivePathAsync(path);
+    }
+
+    [RelayCommand]
+    private async Task CloseArchiveAsync()
+    {
+        if (!IsDatabaseOpen)
+            return;
+
+        var confirmed = await _dialogs.ConfirmAsync(
+            "Close this archive?",
+            "Everything is already saved. You can reopen the archive from the welcome screen or your recent archives.",
+            "Close archive");
+        if (!confirmed)
+            return;
+
+        _database.Close();
+        IsDatabaseOpen = false;
+        ArchiveName = string.Empty;
+        ArchivePath = string.Empty;
+        ArchiveFileName = string.Empty;
+        ArchiveInitials = "GS";
+        _suppressNavigation = true;
+        SelectedNavigation = null;
+        CurrentPage = null;
+        _suppressNavigation = false;
+
+        RefreshRecentArchives();
+        _toasts.Show("Archive closed", "Your files are safe on disk.");
+    }
+
+    [RelayCommand]
+    private void ToggleTheme()
+    {
+        _theme.Toggle();
+        _toasts.Show($"Switched to {_theme.ThemeLabel.ToLowerInvariant()} appearance");
+    }
+
+    [RelayCommand]
+    private void DismissToast()
+    {
+        _toastTimer.Stop();
+        IsToastVisible = false;
+    }
+
+    private async Task OpenArchivePathAsync(string path)
+    {
+        if (!File.Exists(path))
+        {
+            await _dialogs.ShowErrorAsync(
+                "Archive not found",
+                "The file no longer exists at that location. It may have been moved, renamed or deleted.");
+            RefreshRecentArchives();
+            return;
+        }
+
+        IsBusy = true;
+        BusyMessage = "Opening your archive…";
+        try
+        {
+            var result = await _database.OpenAsync(path);
+            if (!result.Success)
+            {
+                await _dialogs.ShowErrorAsync("Archive could not be opened", result.Error ?? "Unknown error");
+                return;
+            }
+
+            await EnterArchiveAsync(path, _database.ArchiveName ?? Path.GetFileNameWithoutExtension(path));
+            _toasts.Success("Archive opened", _database.ArchiveName ?? string.Empty);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task EnterArchiveAsync(string path, string name)
+    {
+        ArchivePath = path;
+        ArchiveName = name;
+        ArchiveFileName = Path.GetFileName(path);
+        ArchiveInitials = TextUtil.Initials(name);
+        IsDatabaseOpen = true;
+
+        _settings.AddRecent(path, name);
+        RefreshRecentArchives();
+
+        await RefreshCountsAsync();
+        await NavigateToAsync("dashboard");
+    }
+
+    private async Task RefreshShellAsync()
+    {
+        ArchiveName = _database.ArchiveName ?? ArchiveName;
+        if (_database.CurrentPath is { } path)
+        {
+            ArchiveFileName = Path.GetFileName(path);
+            ArchivePath = path;
+            _settings.AddRecent(path, ArchiveName);
+        }
+
+        RefreshRecentArchives();
+        await Dashboard.LoadAsync();
+    }
+
+    private async Task NavigateToAsync(string key)
+    {
+        var item = NavigationItems.FirstOrDefault(navigation => navigation.Key == key);
+        if (item is null)
+            return;
+
+        _suppressNavigation = true;
+        SelectedNavigation = item;
+        _suppressNavigation = false;
+
+        await LoadPageAsync(item);
+    }
+
+    private async Task LoadPageAsync(NavigationItem item)
+    {
+        IArchivePage? page = item.Key switch
+        {
+            "dashboard" => Dashboard,
+            "people" => PeoplePage,
+            "families" => FamiliesPage,
+            "places" => PlacesPage,
+            "library" => LibraryPage,
+            "settings" => SettingsPage,
+            _ => null,
+        };
+
+        if (page is null)
+            return;
+
+        CurrentPage = (ViewModelBase)page;
+        try
+        {
+            await page.LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync("This page could not be loaded", ex.Message);
+        }
+    }
+
+    private async Task OpenPeopleAndCreateAsync()
+    {
+        await NavigateToAsync("people");
+        PeoplePage.AddPersonCommand.Execute(null);
+    }
+
+    private async Task OpenFamiliesAndCreateAsync()
+    {
+        await NavigateToAsync("families");
+        FamiliesPage.AddFamilyCommand.Execute(null);
+    }
+
+    private async Task OpenPlacesAndCreateAsync()
+    {
+        await NavigateToAsync("places");
+        PlacesPage.AddPlaceCommand.Execute(null);
+    }
+
+    private async Task OpenLibraryAndImportAsync()
+    {
+        await NavigateToAsync("library");
+        LibraryPage.AddMediaCommand.Execute(null);
+    }
+
+    private async Task RefreshCountsAsync()
+    {
+        if (!IsDatabaseOpen)
+            return;
+
+        try
+        {
+            var stats = await _database.GetStatsAsync();
+            SetBadge("people", stats.People);
+            SetBadge("families", stats.Families);
+            SetBadge("places", stats.Places);
+            SetBadge("library", stats.Media);
+        }
+        catch
+        {
+            // Counts are a convenience; never let them interrupt the workflow.
+        }
+    }
+
+    private void SetBadge(string key, int count)
+    {
+        var item = NavigationItems.FirstOrDefault(navigation => navigation.Key == key);
+        if (item is not null)
+            item.Badge = count > 0 ? count.ToString() : string.Empty;
+    }
+
+    private void RefreshRecentArchives()
+    {
+        RecentArchives.Clear();
+        foreach (var recent in _settings.RecentArchives)
+        {
+            RecentArchives.Add(new RecentArchiveItemViewModel(
+                recent.Path,
+                recent.Name,
+                recent.LastOpenedUtc,
+                File.Exists(recent.Path),
+                OpenRecentAsync,
+                RemoveRecent));
+        }
+
+        HasRecentArchives = RecentArchives.Count > 0;
+    }
+
+    private Task OpenRecentAsync(RecentArchiveItemViewModel item) => OpenArchivePathAsync(item.Path);
+
+    private void RemoveRecent(RecentArchiveItemViewModel item)
+    {
+        _settings.RemoveRecent(item.Path);
+        RefreshRecentArchives();
+        _toasts.Show("Removed from recent archives");
+    }
+
+    private void OnArchiveChanged()
+    {
+        _ = HandleArchiveChangedAsync();
+    }
+
+    private async Task HandleArchiveChangedAsync()
+    {
+        if (!IsDatabaseOpen)
+            return;
+
+        try
+        {
+            await RefreshCountsAsync();
+            await Dashboard.LoadAsync();
+        }
+        catch
+        {
+            // Keep the UI responsive if a background refresh fails.
+        }
+    }
+
+    private void OnThemeChanged(string theme)
+    {
+        IsDark = _theme.IsDark;
+    }
+
+    private void OnToastShown(ToastMessage message)
+    {
+        ToastMessage = message.Message;
+        ToastDetail = message.Detail ?? string.Empty;
+        ToastKindLabel = message.Kind switch
+        {
+            ToastKind.Success => "Saved",
+            ToastKind.Error => "Something went wrong",
+            ToastKind.Warning => "Heads up",
+            _ => "Archive note",
+        };
+        ToastAccent = message.Kind switch
+        {
+            ToastKind.Success => SuccessBrush,
+            ToastKind.Error => ErrorBrush,
+            ToastKind.Warning => WarningBrush,
+            _ => InfoBrush,
+        };
+        ToastIcon = message.Kind switch
+        {
+            ToastKind.Success => Icons.Check,
+            ToastKind.Error => Icons.Warning,
+            ToastKind.Warning => Icons.Warning,
+            _ => Icons.Info,
+        };
+
+        IsToastVisible = true;
+        _toastTimer.Stop();
+        _toastTimer.Start();
+    }
+
+    public void Dispose()
+    {
+        _theme.ThemeChanged -= OnThemeChanged;
+        _toasts.Shown -= OnToastShown;
+        _events.Changed -= OnArchiveChanged;
+        _toastTimer.Stop();
+    }
+}

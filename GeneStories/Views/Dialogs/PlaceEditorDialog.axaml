@@ -1,0 +1,109 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:GeneStories.ViewModels"
+        x:Class="GeneStories.Views.Dialogs.PlaceEditorDialog"
+        x:DataType="vm:PlaceEditorViewModel"
+        Width="720"
+        Height="700"
+        MinWidth="600"
+        MinHeight="520"
+        CanResize="True"
+        ShowInTaskbar="False"
+        WindowDecorations="None"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource GsSurfaceBrush}"
+        FontFamily="{DynamicResource GsBodyFont}">
+
+    <Border BorderBrush="{DynamicResource GsWindowBorderBrush}" BorderThickness="1">
+        <Grid RowDefinitions="Auto,*,Auto">
+
+            <Border Grid.Row="0" Height="52" Padding="22,0,12,0" PointerPressed="OnHeaderPressed">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Path Classes="icon small accent"
+                          Data="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"
+                          Margin="0,0,12,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding KindLabel}"
+                               FontFamily="{DynamicResource GsDisplayFont}" FontSize="20" FontWeight="SemiBold"
+                               Foreground="{DynamicResource GsTextPrimaryBrush}" VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Classes="caption close" Click="OnCancelClick" ToolTip.Tip="Close">
+                        <Path Classes="icon small" Stroke="{DynamicResource GsTextSecondaryBrush}" Data="M18 6 6 18 M6 6l12 12" />
+                    </Button>
+                </Grid>
+            </Border>
+            <Border Grid.Row="0" Height="1" VerticalAlignment="Bottom" Background="{DynamicResource GsBorderBrush}" />
+
+            <ScrollViewer Grid.Row="1">
+                <StackPanel Margin="28,24,28,22" Spacing="22">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="15">
+                        <Border Classes="avatar large" Width="58" Height="58" CornerRadius="20">
+                            <TextBlock Text="{Binding Initial}" FontFamily="{DynamicResource GsDisplayFont}" FontSize="21"
+                                       FontWeight="SemiBold" Foreground="{DynamicResource GsAccentBrush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                            <TextBlock Classes="h2" Text="{Binding PreviewName}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="caption" Text="{Binding LocationPreview}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Classes="divider" />
+
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="section-label" Text="IDENTITY" />
+                        <Grid ColumnDefinitions="1.3*,0.7*" ColumnSpacing="12">
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="field-label" Text="Place name" />
+                                <TextBox PlaceholderText="e.g. Whitmore Hall" Text="{Binding Name, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="6">
+                                <TextBlock Classes="field-label" Text="Type" />
+                                <ComboBox ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="field-label" Text="Owner place" />
+                            <ComboBox ItemsSource="{Binding OwnerPlaceOptions}" SelectedItem="{Binding SelectedOwnerPlace, Mode=TwoWay}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                            <TextBlock Classes="section-label" Text="COORDINATES" />
+                            <TextBlock Grid.Column="1" Classes="caption" Text="{Binding CoordinatesPreview}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="field-label" Text="Latitude" />
+                                <TextBox PlaceholderText="52.9667" Text="{Binding LatitudeText, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="6">
+                                <TextBlock Classes="field-label" Text="Longitude" />
+                                <TextBox PlaceholderText="-2.3167" Text="{Binding LongitudeText, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="field-label" Text="Notes" />
+                        <TextBox Classes="multiline" Height="110"
+                                 PlaceholderText="What happened here? Who lived here?"
+                                 Text="{Binding Notes, Mode=TwoWay}" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <Border Grid.Row="2" BorderBrush="{DynamicResource GsBorderBrush}" BorderThickness="0,1,0,0" Padding="28,15" Background="{DynamicResource GsSurfaceAltBrush}">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                    <TextBlock Classes="caption" VerticalAlignment="Center" Text="{Binding ValidationMessage}" TextTrimming="CharacterEllipsis" />
+                    <Button Grid.Column="1" Classes="ghost" Content="Cancel" Click="OnCancelClick" />
+                    <Button Grid.Column="2" Classes="primary" MinWidth="120" Click="OnSaveClick" IsEnabled="{Binding CanSave}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Path Classes="icon small" Stroke="{DynamicResource GsAccentTextBrush}" Data="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z M17 21v-8H7v8 M7 3v5h8" />
+                            <TextBlock Text="Save place" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

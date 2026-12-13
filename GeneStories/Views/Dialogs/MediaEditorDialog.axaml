@@ -1,0 +1,99 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:GeneStories.ViewModels"
+        x:Class="GeneStories.Views.Dialogs.MediaEditorDialog"
+        x:DataType="vm:AddMediaDialogViewModel"
+        Width="680"
+        SizeToContent="Height"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowDecorations="None"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource GsSurfaceBrush}"
+        FontFamily="{DynamicResource GsBodyFont}">
+
+    <Border BorderBrush="{DynamicResource GsWindowBorderBrush}" BorderThickness="1">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+
+            <Border Grid.Row="0" Height="52" Padding="22,0,12,0" PointerPressed="OnHeaderPressed">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Path Classes="icon small accent"
+                          Data="M3 3h18v18H3z M9 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z m21 15-5-5L5 21"
+                          Margin="0,0,12,0" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding DialogTitle}"
+                               FontFamily="{DynamicResource GsDisplayFont}"
+                               FontSize="20"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource GsTextPrimaryBrush}"
+                               VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Classes="caption close" Click="OnCancelClick" ToolTip.Tip="Close">
+                        <Path Classes="icon small" Stroke="{DynamicResource GsTextSecondaryBrush}" Data="M18 6 6 18 M6 6l12 12" />
+                    </Button>
+                </Grid>
+            </Border>
+            <Border Grid.Row="0" Height="1" VerticalAlignment="Bottom" Background="{DynamicResource GsBorderBrush}" />
+
+            <StackPanel Grid.Row="1" Margin="28,24,28,10" Spacing="18">
+                <TextBlock Classes="body" TextWrapping="Wrap"
+                           Text="Choose a photograph, document, recording or film to copy into this archive's library."
+                           IsVisible="{Binding !IsEditing}" />
+
+                <StackPanel Spacing="8" IsVisible="{Binding !IsEditing}">
+                    <TextBlock Classes="field-label" Text="File" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <Border Classes="inset" Padding="12,10">
+                            <TextBlock Text="{Binding FileName}"
+                                       Classes="body"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding FilePath}" />
+                        </Border>
+                        <Button Grid.Column="1" Classes="secondary" Click="OnChooseFileClick" VerticalAlignment="Stretch">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon small" Data="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z" />
+                                <TextBlock Text="Choose file" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+
+                <Grid ColumnDefinitions="1.4*,0.7*" ColumnSpacing="12">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="field-label" Text="Title" />
+                        <TextBox Text="{Binding Title, Mode=TwoWay}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="6">
+                        <TextBlock Classes="field-label" Text="Type" />
+                        <ComboBox ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding SelectedType, Mode=TwoWay}" />
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="field-label" Text="Date (optional)" />
+                    <TextBox PlaceholderText="e.g. 1916, Summer 1944, 4 October 1902"
+                             Text="{Binding DateText, Mode=TwoWay}" />
+                </StackPanel>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="field-label" Text="Description (optional)" />
+                    <TextBox Classes="multiline" Height="100"
+                             PlaceholderText="What does this photograph, letter or recording show?"
+                             Text="{Binding Description, Mode=TwoWay}" />
+                </StackPanel>
+            </StackPanel>
+
+            <Border Grid.Row="2" BorderBrush="{DynamicResource GsBorderBrush}" BorderThickness="0,1,0,0" Padding="28,15" Background="{DynamicResource GsSurfaceAltBrush}">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                    <TextBlock Classes="caption" VerticalAlignment="Center" Text="{Binding ValidationMessage}" TextTrimming="CharacterEllipsis" />
+                    <Button Grid.Column="1" Classes="ghost" Content="Cancel" Click="OnCancelClick" />
+                    <Button Grid.Column="2" Classes="primary" MinWidth="130" Click="OnAddClick" IsEnabled="{Binding CanSave}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Path Classes="icon small" Stroke="{DynamicResource GsAccentTextBrush}" Data="M5 12h14 M12 5v14" />
+                            <TextBlock Text="{Binding ActionLabel}" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

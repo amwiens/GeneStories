@@ -1,0 +1,441 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GeneStories.ViewModels"
+             x:Class="GeneStories.Views.LibraryView"
+             x:DataType="vm:LibraryViewModel">
+
+    <Grid Background="{DynamicResource GsAppBackgroundBrush}" RowDefinitions="Auto,*">
+
+        <Border Grid.Row="0" Padding="34,28,34,18">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="7">
+                    <TextBlock Classes="eyebrow" Text="LIBRARY" />
+                    <TextBlock Classes="h1" Text="Photographs, letters &amp; keepsakes" />
+                    <TextBlock Classes="body" Text="Bring the archive to life with the images, documents and recordings that belong to the story." />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="primary" Command="{Binding AddMediaCommand}" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Path Classes="icon small" Stroke="{DynamicResource GsAccentTextBrush}" Data="M5 12h14 M12 5v14" />
+                        <TextBlock Text="Add items" FontWeight="SemiBold" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" ColumnDefinitions="*,430" ColumnSpacing="20" Margin="34,0,34,34">
+
+            <!-- Gallery -->
+            <Border Classes="card" Padding="0" ClipToBounds="True">
+                <Grid RowDefinitions="Auto,*">
+
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="14,14,14,10">
+                        <Border Classes="search-shell">
+                            <Grid>
+                                <Path Classes="icon small"
+                                      Data="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z M21 21l-4.3-4.3"
+                                      HorizontalAlignment="Left"
+                                      Margin="12,0,0,0" />
+                                <TextBox Classes="search"
+                                         PlaceholderText="Search the libraryâ€¦"
+                                         Text="{Binding SearchText, Mode=TwoWay}" />
+                            </Grid>
+                        </Border>
+                        <ComboBox Grid.Column="1"
+                                  Classes="compact"
+                                  Width="130"
+                                  ToolTip.Tip="Filter by tag"
+                                  ItemsSource="{Binding TagFilterOptions}"
+                                  SelectedItem="{Binding SelectedTagFilter, Mode=TwoWay}" />
+                        <ComboBox Grid.Column="2"
+                                  Classes="compact"
+                                  Width="150"
+                                  ItemsSource="{Binding FilterOptions}"
+                                  SelectedItem="{Binding SelectedFilter, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid Grid.Row="1">
+                        <ScrollViewer Padding="14,4,4,14">
+                            <ItemsControl ItemsSource="{Binding Cards}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel ItemWidth="212" ItemHeight="250" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:MediaCardViewModel">
+                                        <Button Classes="media-card"
+                                                Classes.selected="{Binding IsSelected}"
+                                                Command="{Binding SelectCommand}"
+                                                Margin="0,0,10,10"
+                                                ToolTip.Tip="{Binding Item.FilePath}">
+                                            <Grid RowDefinitions="132,*">
+                                                <Grid Background="{DynamicResource GsSurfaceAltBrush}" ClipToBounds="True">
+                                                    <Image Source="{Binding Thumbnail}"
+                                                           Stretch="UniformToFill"
+                                                           IsVisible="{Binding HasThumbnail}" />
+                                                    <StackPanel IsVisible="{Binding !HasThumbnail}"
+                                                                VerticalAlignment="Center"
+                                                                HorizontalAlignment="Center"
+                                                                Spacing="8">
+                                                        <Path Classes="icon large accent" Data="{Binding TypeIcon}" />
+                                                        <TextBlock Classes="caption" FontSize="10" Text="{Binding ExtensionLabel}" />
+                                                    </StackPanel>
+                                                    <Border HorizontalAlignment="Left"
+                                                            VerticalAlignment="Top"
+                                                            Margin="9"
+                                                            Classes="chip"
+                                                            Padding="7,2"
+                                                            Background="{DynamicResource GsSurfaceRaisedBrush}"
+                                                            Opacity="0.92">
+                                                        <TextBlock Classes="caption" FontSize="9.5" Text="{Binding TypeLabel}" />
+                                                    </Border>
+                                                </Grid>
+                                                <StackPanel Grid.Row="1" Margin="12,10,12,10" Spacing="3">
+                                                    <TextBlock Text="{Binding Title}"
+                                                               FontSize="12.5"
+                                                               FontWeight="SemiBold"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource GsTextPrimaryBrush}" />
+                                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                                        <TextBlock Classes="caption" FontSize="10" Text="{Binding AddedLabel}" />
+                                                        <TextBlock Classes="caption" FontSize="10" Text="Â·" />
+                                                        <TextBlock Classes="caption" FontSize="10" Text="{Binding AttachmentLabel}" />
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding FileName}"
+                                                               Classes="caption"
+                                                               FontSize="9.5"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding TagSummary}"
+                                                               Classes="caption"
+                                                               FontSize="9.5"
+                                                               IsVisible="{Binding HasTags}"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="File missing on disk"
+                                                               Classes="danger"
+                                                               FontSize="9.5"
+                                                               IsVisible="{Binding !FileExists}" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+
+                        <Border Background="{DynamicResource GsSurfaceBrush}"
+                                IsVisible="{Binding !HasCards}"
+                                Padding="32">
+                            <StackPanel Spacing="14" VerticalAlignment="Center" MaxWidth="340">
+                                <Border Width="48" Height="48" CornerRadius="16"
+                                        Background="{DynamicResource GsAccentSoftBrush}"
+                                        HorizontalAlignment="Left">
+                                    <Path Classes="icon large accent" Data="M3 3h18v18H3z M9 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z m21 15-5-5L5 21" />
+                                </Border>
+                                <TextBlock Text="{Binding EmptyTitle}" Classes="h2" FontSize="22" />
+                                <TextBlock Text="{Binding EmptyMessage}" Classes="body" TextWrapping="Wrap" />
+                                <Button Classes="secondary" HorizontalAlignment="Left" Command="{Binding AddMediaCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Path Classes="icon small" Data="M5 12h14 M12 5v14" />
+                                        <TextBlock Text="Import keepsakes" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- Detail / editor -->
+            <Border Grid.Column="1" Classes="card" Padding="0" ClipToBounds="True">
+                <Grid>
+
+                    <StackPanel IsVisible="{Binding !HasSelection}"
+                                VerticalAlignment="Center"
+                                HorizontalAlignment="Center"
+                                Spacing="14"
+                                MaxWidth="330">
+                        <Border Width="66" Height="66" CornerRadius="22"
+                                Background="{DynamicResource GsAccentSoftBrush}"
+                                HorizontalAlignment="Center">
+                            <Path Classes="icon large accent" Width="28" Height="28"
+                                  Data="M3 3h18v18H3z M9 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z m21 15-5-5L5 21" />
+                        </Border>
+                        <TextBlock Classes="h2" HorizontalAlignment="Center" Text="Choose an item" />
+                        <TextBlock Classes="body"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   Text="Select something from the library to link it to people, families and places, or add new keepsakes." />
+                        <Button Classes="secondary" HorizontalAlignment="Center" Command="{Binding AddMediaCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon small" Data="M5 12h14 M12 5v14" />
+                                <TextBlock Text="Add to the library" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <Grid IsVisible="{Binding HasSelection}" RowDefinitions="*,Auto">
+
+                        <ScrollViewer Grid.Row="0">
+                            <StackPanel Margin="24,22,24,20" Spacing="18">
+
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="13">
+                                    <Border Width="46" Height="46" CornerRadius="15"
+                                            Background="{DynamicResource GsAccentSoftBrush}"
+                                            VerticalAlignment="Center">
+                                        <Path Classes="icon accent" Data="M3 3h18v18H3z M9 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z m21 15-5-5L5 21" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Classes="eyebrow" Text="LIBRARY ITEM" />
+                                        <TextBlock Classes="h3" Text="{Binding Editor.Title}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Classes="caption" Text="{Binding Editor.FileName}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <Border Grid.Column="2" Classes="chip" VerticalAlignment="Center">
+                                        <TextBlock Classes="caption" FontSize="10" Text="{Binding Editor.ExtensionLabel}" />
+                                    </Border>
+                                </Grid>
+
+                                <Border Height="186"
+                                        CornerRadius="14"
+                                        ClipToBounds="True"
+                                        Background="{DynamicResource GsSurfaceAltBrush}"
+                                        BorderBrush="{DynamicResource GsBorderBrush}"
+                                        BorderThickness="1">
+                                    <Grid>
+                                        <Image Source="{Binding SelectedCard.Thumbnail}"
+                                               Stretch="Uniform"
+                                               IsVisible="{Binding SelectedCard.HasThumbnail}" />
+                                        <StackPanel IsVisible="{Binding !SelectedCard.HasThumbnail}"
+                                                    VerticalAlignment="Center"
+                                                    HorizontalAlignment="Center"
+                                                    Spacing="10">
+                                            <Path Classes="icon large accent large" Width="34" Height="34"
+                                                  Data="{Binding SelectedCard.TypeIcon}" />
+                                            <TextBlock Classes="caption" Text="{Binding Editor.TypeLabel}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+
+                                <StackPanel Spacing="12">
+                                    <TextBlock Classes="section-label" Text="DETAILS" />
+                                    <Grid ColumnDefinitions="1.4*,0.6*" ColumnSpacing="10">
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Classes="field-label" Text="Title" />
+                                            <TextBlock Classes="body" Text="{Binding Editor.Title}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="4">
+                                            <TextBlock Classes="field-label" Text="Type" />
+                                            <TextBlock Classes="body" Text="{Binding Editor.TypeLabel}" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Classes="field-label" Text="Date" />
+                                        <TextBlock Classes="body" Text="{Binding Editor.DateText, TargetNullValue=No date recorded.}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Classes="field-label" Text="Description" />
+                                        <TextBlock Classes="body" Text="{Binding Editor.Description, TargetNullValue=No description.}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <StackPanel Spacing="10">
+                                    <TextBlock Classes="section-label" Text="TAGS" />
+                                    <ItemsControl ItemsSource="{Binding Editor.Tags}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:TagViewModel">
+                                                <Border Classes="chip accent" Margin="0,0,6,6" Padding="9,3">
+                                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                                        <TextBlock Text="{Binding Name}"
+                                                                   FontSize="11"
+                                                                   Foreground="{DynamicResource GsAccentBrush}"
+                                                                   VerticalAlignment="Center" />
+                                                        <Button Classes="icon-button"
+                                                                Width="18" Height="18"
+                                                                Command="{Binding RemoveCommand}"
+                                                                ToolTip.Tip="Remove tag">
+                                                            <Path Classes="icon small" Width="9" Height="9"
+                                                                  Stroke="{DynamicResource GsAccentBrush}"
+                                                                  Data="M18 6 6 18 M6 6l12 12" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Classes="caption"
+                                               Text="No tags yet. Add a tag to help organise this item."
+                                               IsVisible="{Binding !Editor.HasTags}" />
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <TextBox Classes="compact"
+                                                 PlaceholderText="Add a tag"
+                                                 Text="{Binding Editor.NewTag, Mode=TwoWay}" />
+                                        <Button Grid.Column="1"
+                                                Classes="secondary"
+                                                Padding="12,7"
+                                                Command="{Binding AddTagCommand}"
+                                                IsEnabled="{Binding Editor.CanAddTag}">
+                                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                                <Path Classes="icon small" Data="M5 12h14 M12 5v14" />
+                                                <TextBlock Text="Add" FontSize="11.5" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                </StackPanel>
+
+                                <Border Classes="inset" Padding="13,11">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                                            <TextBlock Classes="field-label" Text="File on disk" />
+                                            <TextBlock Text="{Binding Editor.FilePath}"
+                                                       Classes="caption"
+                                                       FontSize="10"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTip.Tip="{Binding Editor.FilePath}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                            <Button Classes="secondary" Padding="10,6" Command="{Binding OpenFileCommand}">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <Path Classes="icon small" Data="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />
+                                                    <TextBlock Text="Open" FontSize="11.5" />
+                                                </StackPanel>
+                                            </Button>
+                                            <Button Classes="ghost" Padding="10,6" Command="{Binding RevealFileCommand}">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <Path Classes="icon small" Data="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z" />
+                                                    <TextBlock Text="Show" FontSize="11.5" />
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+
+                                <StackPanel Spacing="10">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock Classes="section-label" Text="LINKED RECORDS" />
+                                            <TextBlock Classes="caption" Text="{Binding Editor.AttachmentSummary}" />
+                                        </StackPanel>
+                                        <Border Grid.Column="1" Classes="chip" VerticalAlignment="Center">
+                                            <TextBlock Classes="caption" FontSize="10" Text="{Binding Editor.AddedLabel}" />
+                                        </Border>
+                                    </Grid>
+
+                                    <ItemsControl ItemsSource="{Binding Editor.Attachments}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:AttachmentViewModel">
+                                                <Border Classes="inset" Margin="0,0,0,6" Padding="10">
+                                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+                                                        <Border Width="30" Height="30" CornerRadius="15"
+                                                                Background="{DynamicResource GsSageSoftBrush}"
+                                                                VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding TargetInitial}"
+                                                                       FontFamily="{DynamicResource GsDisplayFont}"
+                                                                       FontSize="12"
+                                                                       Foreground="{DynamicResource GsSageBrush}"
+                                                                       HorizontalAlignment="Center"
+                                                                       VerticalAlignment="Center" />
+                                                        </Border>
+                                                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding TargetLabel}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource GsTextPrimaryBrush}" />
+                                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                <TextBlock Text="{Binding TargetKind}" Classes="caption" FontSize="9.5" />
+                                                                <TextBlock Text="Â·" Classes="caption" FontSize="9.5" />
+                                                                <TextBlock Text="{Binding Caption}" Classes="caption" FontSize="9.5" TextTrimming="CharacterEllipsis" />
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                        <Button Grid.Column="2"
+                                                                Classes="secondary"
+                                                                Padding="8,5"
+                                                                Command="{Binding TogglePrimaryCommand}">
+                                                            <TextBlock Text="{Binding PrimaryLabel}" FontSize="10" />
+                                                        </Button>
+                                                        <Button Grid.Column="3"
+                                                                Classes="icon-button"
+                                                                Width="28" Height="28"
+                                                                Command="{Binding RemoveCommand}"
+                                                                ToolTip.Tip="Remove link">
+                                                            <Path Classes="icon small danger" Data="M18 6 6 18 M6 6l12 12" />
+                                                        </Button>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <Border Classes="inset" Padding="12" Margin="0,2,0,0">
+                                        <StackPanel Spacing="9">
+                                            <TextBlock Classes="field-label" Text="Attach to a record" />
+                                            <Grid ColumnDefinitions="118,*" ColumnSpacing="8">
+                                                <ComboBox Classes="compact"
+                                                          ItemsSource="{Binding Editor.AttachmentKinds}"
+                                                          SelectedItem="{Binding Editor.SelectedAttachmentKind, Mode=TwoWay}" />
+                                                <Grid Grid.Column="1">
+                                                    <ComboBox Classes="compact"
+                                                              ItemsSource="{Binding Editor.PersonTargets}"
+                                                              SelectedItem="{Binding Editor.SelectedPerson, Mode=TwoWay}"
+                                                              IsVisible="{Binding Editor.ShowPersonTarget}" />
+                                                    <ComboBox Classes="compact"
+                                                              ItemsSource="{Binding Editor.FamilyTargets}"
+                                                              SelectedItem="{Binding Editor.SelectedFamily, Mode=TwoWay}"
+                                                              IsVisible="{Binding Editor.ShowFamilyTarget}" />
+                                                    <ComboBox Classes="compact"
+                                                              ItemsSource="{Binding Editor.PlaceTargets}"
+                                                              SelectedItem="{Binding Editor.SelectedPlace, Mode=TwoWay}"
+                                                              IsVisible="{Binding Editor.ShowPlaceTarget}" />
+                                                </Grid>
+                                            </Grid>
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                <TextBox Classes="compact"
+                                                         PlaceholderText="Optional caption"
+                                                         Text="{Binding Editor.AttachmentCaption, Mode=TwoWay}" />
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                                    <CheckBox Content="Primary"
+                                                              IsChecked="{Binding Editor.IsPrimaryAttachment, Mode=TwoWay}"
+                                                              IsVisible="{Binding Editor.IsImage}" />
+                                                    <Button Classes="secondary" Padding="12,7" Command="{Binding AttachCommand}">
+                                                        <StackPanel Orientation="Horizontal" Spacing="7">
+                                                            <Path Classes="icon small" Data="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                                                            <TextBlock Text="Link" FontSize="11.5" />
+                                                        </StackPanel>
+                                                    </Button>
+                                                </StackPanel>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <Border Grid.Row="1"
+                                BorderBrush="{DynamicResource GsBorderBrush}"
+                                BorderThickness="0,1,0,0"
+                                Padding="24,14"
+                                Background="{DynamicResource GsSurfaceAltBrush}">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                <Button Classes="danger" Command="{Binding DeleteCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                        <Path Classes="icon small danger" Data="M3 6h18 M8 6V4h8v2 M19 6l-1 14H6L5 6 M10 11v6 M14 11v6" />
+                                        <TextBlock Text="Remove" />
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock Grid.Column="1" />
+                                <Button Grid.Column="2" Classes="primary" Command="{Binding EditMediaCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Path Classes="icon small" Stroke="{DynamicResource GsAccentTextBrush}" Data="M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                                        <TextBlock Text="Edit item" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>
+
+

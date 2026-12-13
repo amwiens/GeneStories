@@ -1,0 +1,255 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GeneStories.ViewModels"
+             xmlns:models="using:GeneStories.Models"
+             x:Class="GeneStories.Views.PeopleView"
+             x:DataType="vm:PeopleViewModel">
+
+    <Grid Background="{DynamicResource GsAppBackgroundBrush}" RowDefinitions="Auto,*">
+
+        <!-- Header -->
+        <Border Grid.Row="0" Padding="34,28,34,18">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="7">
+                    <TextBlock Classes="eyebrow" Text="PEOPLE" />
+                    <TextBlock Classes="h1" Text="Every life in the story" />
+                    <TextBlock Classes="body" Text="Keep names, dates, places and the small details that make a person memorable." />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="primary" Command="{Binding AddPersonCommand}" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Path Classes="icon small" Stroke="{DynamicResource GsAccentTextBrush}" Data="M5 12h14 M12 5v14" />
+                        <TextBlock Text="Add person" FontWeight="SemiBold" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- Master / detail -->
+        <Grid Grid.Row="1" ColumnDefinitions="370,*" ColumnSpacing="20" Margin="34,0,34,34">
+
+            <!-- People list -->
+            <Border Classes="card" Padding="0" ClipToBounds="True">
+                <Grid RowDefinitions="Auto,Auto,*">
+
+                    <Border Grid.Row="0" Classes="search-shell" Margin="14,14,14,6">
+                        <Grid>
+                            <Path Classes="icon small"
+                                  Data="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z M21 21l-4.3-4.3"
+                                  HorizontalAlignment="Left"
+                                  Margin="12,0,0,0" />
+                            <TextBox Classes="search"
+                                     PlaceholderText="Search people, places, stories…"
+                                     Text="{Binding SearchText, Mode=TwoWay}" />
+                        </Grid>
+                    </Border>
+
+                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="20,8,20,6">
+                        <TextBlock Classes="section-label" Text="ALL PEOPLE" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Classes="caption" Text="{Binding ResultSummary}" />
+                    </Grid>
+
+                    <Grid Grid.Row="2">
+                        <ListBox Classes="entity-list"
+                                 ItemsSource="{Binding People}"
+                                 SelectedItem="{Binding SelectedPerson, Mode=TwoWay}"
+                                 ItemContainerTheme="{StaticResource GsEntityListItem}"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:Person">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="11">
+                                        <Border Classes="avatar small" ClipToBounds="True">
+                                            <Grid>
+                                                <Image Source="{Binding PrimaryMediaThumbnail}"
+                                                       Stretch="UniformToFill"
+                                                       IsVisible="{Binding HasPrimaryMediaThumbnail}" />
+                                                <TextBlock Text="{Binding Initials}"
+                                                           FontFamily="{DynamicResource GsDisplayFont}"
+                                                           FontSize="12"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource GsAccentBrush}"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center"
+                                                           IsVisible="{Binding !HasPrimaryMediaThumbnail}" />
+                                            </Grid>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding FullName}"
+                                                       FontSize="12.5"
+                                                       FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource GsTextPrimaryBrush}" />
+                                            <TextBlock Text="{Binding Lifespan}" Classes="caption" FontSize="10.5" />
+                                        </StackPanel>
+                                        <Path Grid.Column="2" Classes="icon small" Data="m9 18 6-6-6-6" Opacity="0.5" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <!-- Empty state -->
+                        <Border Background="{DynamicResource GsSurfaceBrush}"
+                                IsVisible="{Binding !HasResults}"
+                                Padding="28">
+                            <StackPanel Spacing="13" VerticalAlignment="Center">
+                                <Border Width="46" Height="46" CornerRadius="15"
+                                        Background="{DynamicResource GsAccentSoftBrush}"
+                                        HorizontalAlignment="Left">
+                                    <Path Classes="icon large accent" Data="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75" />
+                                </Border>
+                                <TextBlock Text="{Binding EmptyTitle}" Classes="h2" FontSize="21" />
+                                <TextBlock Text="{Binding EmptyMessage}" Classes="body" TextWrapping="Wrap" />
+                                <Button Classes="secondary" HorizontalAlignment="Left" Command="{Binding AddPersonCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Path Classes="icon small" Data="M5 12h14 M12 5v14" />
+                                        <TextBlock Text="Add a person" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- Detail (read-only) -->
+            <Border Grid.Column="1" Classes="card" Padding="0" ClipToBounds="True">
+                <Grid>
+
+                    <!-- Placeholder -->
+                    <StackPanel IsVisible="{Binding !HasSelection}"
+                                VerticalAlignment="Center"
+                                HorizontalAlignment="Center"
+                                Spacing="14"
+                                MaxWidth="360">
+                        <Border Width="66" Height="66" CornerRadius="22"
+                                Background="{DynamicResource GsAccentSoftBrush}"
+                                HorizontalAlignment="Center">
+                            <Path Classes="icon large accent"
+                                  Width="28" Height="28"
+                                  Data="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75" />
+                        </Border>
+                        <TextBlock Classes="h2" HorizontalAlignment="Center" Text="Choose a person" />
+                        <TextBlock Classes="body"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   Text="Select someone from the list to read their record, or add a new person to the archive." />
+                        <Button Classes="secondary" HorizontalAlignment="Center" Command="{Binding AddPersonCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon small" Data="M5 12h14 M12 5v14" />
+                                <TextBlock Text="Add a new person" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Read-only detail -->
+                    <Grid IsVisible="{Binding HasSelection}" RowDefinitions="*,Auto">
+
+                        <ScrollViewer Grid.Row="0">
+                            <StackPanel Margin="28,26,28,22" Spacing="22" DataContext="{Binding SelectedPerson}">
+
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="15">
+                                    <Border Classes="avatar large" Width="58" Height="58" CornerRadius="20" ClipToBounds="True">
+                                        <Grid>
+                                            <Image Source="{Binding $parent[UserControl].((vm:PeopleViewModel)DataContext).PrimaryMediaThumbnail}"
+                                                   Stretch="UniformToFill"
+                                                   IsVisible="{Binding $parent[UserControl].((vm:PeopleViewModel)DataContext).HasPrimaryMediaThumbnail}" />
+                                            <TextBlock Text="{Binding Initials}"
+                                                       FontFamily="{DynamicResource GsDisplayFont}"
+                                                       FontSize="20"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource GsAccentBrush}"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center"
+                                                       IsVisible="{Binding !$parent[UserControl].((vm:PeopleViewModel)DataContext).HasPrimaryMediaThumbnail}" />
+                                        </Grid>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                        <TextBlock Classes="eyebrow" Text="PERSON RECORD" />
+                                        <TextBlock Classes="h2" Text="{Binding FullName}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Classes="caption" Text="{Binding Lifespan}" />
+                                    </StackPanel>
+                                    <Border Grid.Column="2" Classes="chip" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" Spacing="7">
+                                            <Path Classes="icon small" Data="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z M12 16v-4 M12 8h.01" />
+                                            <TextBlock Classes="caption" FontSize="10.5" Text="{Binding SexLabel}" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+
+                                <Border Classes="divider" />
+
+                                <StackPanel Spacing="12">
+                                    <TextBlock Classes="section-label" Text="NAME" />
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Classes="field-label" Text="Given name" />
+                                            <TextBlock Classes="body" Text="{Binding GivenName}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="4">
+                                            <TextBlock Classes="field-label" Text="Surname" />
+                                            <TextBlock Classes="body" Text="{Binding Surname}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Classes="field-label" Text="Known as" />
+                                            <TextBlock Classes="body" Text="{Binding Nickname, TargetNullValue=—}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="4">
+                                            <TextBlock Classes="field-label" Text="Sex" />
+                                            <TextBlock Classes="body" Text="{Binding SexLabel}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+
+                                <StackPanel Spacing="12">
+                                    <TextBlock Classes="section-label" Text="LIFE &amp; PLACES" />
+                                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Classes="field-label" Text="Born" />
+                                            <TextBlock Classes="body" Text="{Binding BirthDate, TargetNullValue=Not recorded}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="4">
+                                            <TextBlock Classes="field-label" Text="Birthplace" />
+                                            <TextBlock Classes="body" Text="{Binding BirthPlace.Name, FallbackValue=Not recorded, TargetNullValue=Not recorded}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Row="1" Spacing="4">
+                                            <TextBlock Classes="field-label" Text="Died" />
+                                            <TextBlock Classes="body" Text="{Binding DeathDate, TargetNullValue=—}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
+                                            <TextBlock Classes="field-label" Text="Place of death" />
+                                            <TextBlock Classes="body" Text="{Binding DeathPlace.Name, FallbackValue=Not recorded, TargetNullValue=Not recorded}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <Border Grid.Row="1"
+                                BorderBrush="{DynamicResource GsBorderBrush}"
+                                BorderThickness="0,1,0,0"
+                                Padding="28,15"
+                                Background="{DynamicResource GsSurfaceAltBrush}">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                <Button Classes="danger" Command="{Binding DeletePersonCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                        <Path Classes="icon small danger" Data="M3 6h18 M8 6V4h8v2 M19 6l-1 14H6L5 6 M10 11v6 M14 11v6" />
+                                        <TextBlock Text="Delete" />
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock Grid.Column="1" />
+                                <Button Grid.Column="2" Classes="primary" Command="{Binding EditPersonCommand}" MinWidth="120">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Path Classes="icon small" Stroke="{DynamicResource GsAccentTextBrush}" Data="M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                                        <TextBlock Text="Edit person" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

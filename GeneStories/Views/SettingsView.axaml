@@ -1,0 +1,217 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GeneStories.ViewModels"
+             x:Class="GeneStories.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+
+    <ScrollViewer Background="{DynamicResource GsAppBackgroundBrush}">
+        <StackPanel Margin="34,30,34,44" Spacing="20" MaxWidth="1200">
+
+            <StackPanel Spacing="7">
+                <TextBlock Classes="eyebrow" Text="SETTINGS" />
+                <TextBlock Classes="h1" Text="Appearance &amp; archive" />
+                <TextBlock Classes="body" Text="Choose how GeneStories feels, and look after the file that holds your family's story." />
+            </StackPanel>
+
+            <!-- Appearance -->
+            <Border Classes="card" Padding="24">
+                <StackPanel Spacing="16">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="2">
+                            <TextBlock Classes="section-label" Text="APPEARANCE" />
+                            <TextBlock Classes="h2" FontSize="22" Text="How the archive looks" />
+                        </StackPanel>
+                        <Border Grid.Column="1" Classes="chip" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <Path Classes="icon small accent" Data="M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z M12 1v2 M12 21v2 M4.2 4.2l1.4 1.4 M18.4 18.4l1.4 1.4 M1 12h2 M21 12h2 M4.2 19.8l1.4-1.4 M18.4 5.6l1.4-1.4" />
+                                <TextBlock Classes="caption" FontSize="10.5" Text="{Binding SelectedTheme.Label}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <ItemsControl ItemsSource="{Binding ThemeOptions}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="3" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ThemeOption">
+                                <Button Classes="theme-card"
+                                        Classes.selected="{Binding IsSelected}"
+                                        Margin="0,0,10,0"
+                                        Command="{Binding $parent[ItemsControl].((vm:SettingsViewModel)DataContext).ApplyThemeCommand}"
+                                        CommandParameter="{Binding}">
+                                    <StackPanel Spacing="8">
+                                        <Border Height="64" CornerRadius="9" BorderBrush="{DynamicResource GsBorderBrush}" BorderThickness="1" ClipToBounds="True">
+                                            <Grid ColumnDefinitions="*,*">
+                                                <Border Background="{DynamicResource GsAppBackgroundBrush}" />
+                                                <Border Grid.Column="1" Background="{DynamicResource GsSurfaceAltBrush}" />
+                                            </Grid>
+                                        </Border>
+                                        <TextBlock Text="{Binding Label}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource GsTextPrimaryBrush}" />
+                                        <TextBlock Text="{Binding Description}" Classes="caption" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- Archive -->
+            <Border Classes="card" Padding="24" IsVisible="{Binding HasArchive}">
+                <StackPanel Spacing="16">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="2">
+                            <TextBlock Classes="section-label" Text="ARCHIVE" />
+                            <TextBlock Classes="h2" FontSize="22" Text="This family's home" />
+                        </StackPanel>
+                        <Border Grid.Column="1" Classes="chip accent" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <Path Classes="icon small accent" Data="M12 3c4.97 0 9 1.34 9 3s-4.03 3-9 3-9-1.34-9-3 4.03-3 9-3Z M3 6v6c0 1.66 4.03 3 9 3s9-1.34 9-3V6 M3 12v6c0 1.66 4.03 3 9 3s9-1.34 9-3v-6" />
+                                <TextBlock Classes="caption" FontSize="10.5" Text="{Binding DatabaseFileName}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="1.5*,Auto" ColumnSpacing="10">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="field-label" Text="Archive name" />
+                            <TextBox Text="{Binding ArchiveName, Mode=TwoWay}" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="primary" VerticalAlignment="Bottom" Command="{Binding SaveNameCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <Path Classes="icon small" Stroke="{DynamicResource GsAccentTextBrush}" Data="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z M17 21v-8H7v8 M7 3v5h8" />
+                                <TextBlock Text="Save name" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <Border Classes="inset" Padding="14,12">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Classes="field-label" Text="File location" />
+                                <TextBlock Text="{Binding ArchivePath}"
+                                           Classes="caption"
+                                           FontSize="10.5"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding ArchivePath}" />
+                                <TextBlock Text="{Binding ArchiveSizeLabel}" Classes="caption" FontSize="10" />
+                                <TextBlock Text="Keepsakes are copied to"
+                                           Classes="caption"
+                                           FontSize="10"
+                                           Margin="0,6,0,0" />
+                                <TextBlock Text="{Binding LibraryPath}"
+                                           Classes="caption"
+                                           FontSize="10"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding LibraryPath}" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Classes="secondary" Padding="12,7" Command="{Binding OpenFolderCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <Path Classes="icon small" Data="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z" />
+                                    <TextBlock Text="Open folder" FontSize="11.5" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <TextBlock Classes="body" Text="{Binding StatsSummary}" />
+
+                    <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
+                        <Border Classes="card-flat" Padding="14,12">
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="metric" FontSize="28" Text="{Binding PeopleCount}" />
+                                <TextBlock Classes="caption" Text="People" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="1" Classes="card-flat" Padding="14,12">
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="metric" FontSize="28" Text="{Binding FamilyCount}" />
+                                <TextBlock Classes="caption" Text="Families" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="2" Classes="card-flat" Padding="14,12">
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="metric" FontSize="28" Text="{Binding PlaceCount}" />
+                                <TextBlock Classes="caption" Text="Places" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="3" Classes="card-flat" Padding="14,12">
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="metric" FontSize="28" Text="{Binding MediaCount}" />
+                                <TextBlock Classes="caption" Text="Keepsakes" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <WrapPanel Orientation="Horizontal">
+                        <Button Classes="secondary" Margin="0,0,10,8" Command="{Binding BackupCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon small" Data="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3" />
+                                <TextBlock Text="Create a backup" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="secondary" Margin="0,0,10,8" Command="{Binding OpenArchiveCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon small" Data="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z" />
+                                <TextBlock Text="Open another archive" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="ghost" Margin="0,0,10,8" Command="{Binding CloseArchiveCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon small" Data="M18 6 6 18 M6 6l12 12" />
+                                <TextBlock Text="Close this archive" />
+                            </StackPanel>
+                        </Button>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- No archive -->
+            <Border Classes="card" Padding="24" IsVisible="{Binding !HasArchive}">
+                <StackPanel Spacing="14">
+                    <StackPanel Spacing="2">
+                        <TextBlock Classes="section-label" Text="NO ARCHIVE OPEN" />
+                        <TextBlock Classes="h2" FontSize="22" Text="Begin or reopen a story" />
+                    </StackPanel>
+                    <TextBlock Classes="body"
+                               TextWrapping="Wrap"
+                               Text="Create a fresh archive or open one you have kept before. Everything lives in a single file on your computer." />
+                    <WrapPanel Orientation="Horizontal">
+                        <Button Classes="primary" Margin="0,0,10,8" Command="{Binding NewArchiveCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon small" Stroke="{DynamicResource GsAccentTextBrush}" Data="M5 12h14 M12 5v14" />
+                                <TextBlock Text="Create an archive" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="secondary" Margin="0,0,10,8" Command="{Binding OpenArchiveCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon small" Data="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z" />
+                                <TextBlock Text="Open an archive" />
+                            </StackPanel>
+                        </Button>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- About -->
+            <Border Classes="card-flat" Padding="24">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <Border Width="52" Height="52" CornerRadius="16" Background="{DynamicResource GsAccentSoftBrush}">
+                        <Path Classes="icon large accent"
+                              Data="M7 20h10 M10 20c5.5-2.5.8-6.4 3-10 M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8Z M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 2-4.6-2.7.1-4.4.7-5.2 2Z" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Classes="h3" Text="GeneStories" />
+                        <TextBlock Classes="caption" Text="{Binding AppVersion}" />
+                        <TextBlock Classes="caption"
+                                   TextWrapping="Wrap"
+                                   Text="A private, offline family archive. No account, no cloud — your story stays on your computer." />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

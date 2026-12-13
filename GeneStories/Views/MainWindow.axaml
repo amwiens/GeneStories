@@ -1,0 +1,265 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:GeneStories.ViewModels"
+        xmlns:views="using:GeneStories.Views"
+        x:Class="GeneStories.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="{Binding WindowTitle}"
+        Icon="avares://GeneStories/Assets/GeneStories.ico"
+        Width="1440"
+        Height="920"
+        MinWidth="1120"
+        MinHeight="720"
+        WindowStartupLocation="CenterScreen"
+        ExtendClientAreaToDecorationsHint="True"
+        WindowDecorations="BorderOnly"
+        ExtendClientAreaTitleBarHeightHint="50"
+        Background="{DynamicResource GsAppBackgroundBrush}">
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- ============ Custom title bar ============ -->
+        <Border Grid.Row="0"
+                Height="50"
+                Background="{DynamicResource GsSidebarBrush}"
+                PointerPressed="OnTitleBarPressed">
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="10,0,0,0">
+
+                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <Border Width="28" Height="28" CornerRadius="9"
+                            Background="{DynamicResource GsAccentSoftBrush}">
+                        <Path Classes="icon small accent"
+                              Data="M7 20h10 M10 20c5.5-2.5.8-6.4 3-10 M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8Z M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 2-4.6-2.7.1-4.4.7-5.2 2Z" />
+                    </Border>
+                    <TextBlock Text="GeneStories"
+                               FontFamily="{DynamicResource GsDisplayFont}"
+                               FontSize="17"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource GsTextPrimaryBrush}"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+
+                <Border Grid.Column="1"
+                        IsVisible="{Binding IsDatabaseOpen}"
+                        Classes="chip"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Padding="13,6"
+                        ToolTip.Tip="{Binding ArchivePath}">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Path Classes="icon small accent" Data="M12 3c4.97 0 9 1.34 9 3s-4.03 3-9 3-9-1.34-9-3 4.03-3 9-3Z M3 6v6c0 1.66 4.03 3 9 3s9-1.34 9-3V6 M3 12v6c0 1.66 4.03 3 9 3s9-1.34 9-3v-6" />
+                        <TextBlock Text="{Binding ArchiveName}"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource GsTextPrimaryBrush}" />
+                        <TextBlock Text="·" Classes="caption" />
+                        <TextBlock Text="{Binding ArchiveFileName}" Classes="caption" />
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Stretch">
+                    <Button Classes="icon-button"
+                            Command="{Binding ToggleThemeCommand}"
+                            ToolTip.Tip="Switch between midnight and parchment">
+                        <Grid>
+                            <Path Classes="icon" Data="M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z M12 1v2 M12 21v2 M4.2 4.2l1.4 1.4 M18.4 18.4l1.4 1.4 M1 12h2 M21 12h2 M4.2 19.8l1.4-1.4 M18.4 5.6l1.4-1.4"
+                                  IsVisible="{Binding IsDark}" />
+                            <Path Classes="icon" Data="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"
+                                  IsVisible="{Binding !IsDark}" />
+                        </Grid>
+                    </Button>
+
+                    <Border Width="1" Margin="6,12" Background="{DynamicResource GsBorderBrush}" />
+
+                    <Button Classes="caption" Click="OnMinimizeClick" ToolTip.Tip="Minimise">
+                        <Path Classes="icon small" Data="M5 12h14" />
+                    </Button>
+                    <Button x:Name="MaximizeButton" Classes="caption" Click="OnMaximizeClick" ToolTip.Tip="Maximise">
+                        <Path x:Name="MaximizeIcon" Classes="icon small" Data="M4 4h16v16H4z" />
+                    </Button>
+                    <Button Classes="caption close" Click="OnCloseClick" ToolTip.Tip="Close">
+                        <Path Classes="icon small" Data="M18 6 6 18 M6 6l12 12" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ============ Body ============ -->
+        <Grid Grid.Row="1">
+
+            <views:WelcomeView IsVisible="{Binding IsWelcome}" />
+
+            <Grid IsVisible="{Binding IsDatabaseOpen}" ColumnDefinitions="262,*">
+
+                <!-- Sidebar -->
+                <Border Grid.Column="0"
+                        Background="{DynamicResource GsSidebarGradient}"
+                        BorderBrush="{DynamicResource GsBorderBrush}"
+                        BorderThickness="0,0,1,0">
+                    <Grid RowDefinitions="Auto,Auto,*,Auto">
+
+                        <Border Grid.Row="0" Classes="card-flat" Margin="14,16,14,8" Padding="13">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="11">
+                                <Border Width="40" Height="40" CornerRadius="12"
+                                        Background="{DynamicResource GsAccentSoftBrush}">
+                                    <TextBlock Text="{Binding ArchiveInitials}"
+                                               FontFamily="{DynamicResource GsDisplayFont}"
+                                               FontSize="15"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource GsAccentBrush}"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding ArchiveName}"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource GsTextPrimaryBrush}" />
+                                    <TextBlock Text="{Binding ArchiveFileName}"
+                                               Classes="caption"
+                                               FontSize="10.5"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <TextBlock Grid.Row="1"
+                                   Classes="section-label"
+                                   Margin="24,12,0,4"
+                                   Text="ARCHIVE" />
+
+                        <ListBox Grid.Row="2"
+                                 Classes="nav-list"
+                                 ItemsSource="{Binding NavigationItems}"
+                                 SelectedItem="{Binding SelectedNavigation, Mode=TwoWay}"
+                                 ItemContainerTheme="{StaticResource GsNavListItem}"
+                                 VerticalAlignment="Top"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:NavigationItem">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="11"
+                                          ToolTip.Tip="{Binding Hint}">
+                                        <Path Classes="icon" Data="{Binding Icon}" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding Label}"
+                                                   FontSize="13"
+                                                   FontWeight="Medium"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource GsTextPrimaryBrush}" />
+                                        <Border Grid.Column="2"
+                                                Classes="chip accent"
+                                                Padding="7,1"
+                                                CornerRadius="9"
+                                                IsVisible="{Binding HasBadge}">
+                                            <TextBlock Text="{Binding Badge}"
+                                                       FontSize="10"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource GsAccentBrush}" />
+                                        </Border>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <StackPanel Grid.Row="3" Margin="16,10,16,16" Spacing="10">
+                            <Border Classes="divider" />
+                            <TextBlock Text="{Binding ArchivePath}"
+                                       Classes="caption"
+                                       FontSize="10"
+                                       MaxLines="2"
+                                       TextWrapping="Wrap"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding ArchivePath}" />
+                            <Button Classes="ghost"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left"
+                                    Command="{Binding CloseArchiveCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Path Classes="icon small" Data="M18 6 6 18 M6 6l12 12" />
+                                    <TextBlock Text="Close archive" FontSize="12" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Active page -->
+                <ContentControl Grid.Column="1" Content="{Binding CurrentPage}" />
+            </Grid>
+
+            <!-- Busy overlay -->
+            <Border IsVisible="{Binding IsBusy}"
+                    Background="{DynamicResource GsOverlayBrush}"
+                    ZIndex="10">
+                <Border Classes="card"
+                        Width="330"
+                        Padding="26,24"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                    <StackPanel Spacing="16">
+                        <Border Width="46" Height="46" CornerRadius="14"
+                                Background="{DynamicResource GsAccentSoftBrush}"
+                                HorizontalAlignment="Left">
+                            <Path Classes="icon large accent"
+                                  Data="M12 3c4.97 0 9 1.34 9 3s-4.03 3-9 3-9-1.34-9-3 4.03-3 9-3Z M3 6v6c0 1.66 4.03 3 9 3s9-1.34 9-3V6 M3 12v6c0 1.66 4.03 3 9 3s9-1.34 9-3v-6" />
+                        </Border>
+                        <TextBlock Text="{Binding BusyMessage}"
+                                   FontFamily="{DynamicResource GsDisplayFont}"
+                                   FontSize="21"
+                                   FontWeight="SemiBold" />
+                        <ProgressBar IsIndeterminate="True" Height="5" />
+                    </StackPanel>
+                </Border>
+            </Border>
+
+            <!-- Toast -->
+            <Border IsVisible="{Binding IsToastVisible}"
+                    ZIndex="11"
+                    Width="384"
+                    MaxWidth="384"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom"
+                    Margin="0,0,28,26"
+                    Background="{DynamicResource GsSurfaceRaisedBrush}"
+                    BorderBrush="{Binding ToastAccent}"
+                    BorderThickness="1"
+                    CornerRadius="15"
+                    BoxShadow="0 16 40 0 #26000000"
+                    Padding="15">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Border Width="36" Height="36" CornerRadius="11"
+                            Background="{DynamicResource GsSurfaceAltBrush}"
+                            VerticalAlignment="Top">
+                        <Path Classes="icon"
+                              Stroke="{Binding ToastAccent}"
+                              Data="{Binding ToastIcon}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="2">
+                        <TextBlock Text="{Binding ToastKindLabel}"
+                                   Classes="eyebrow"
+                                   FontSize="9.5" />
+                        <TextBlock Text="{Binding ToastMessage}"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource GsTextPrimaryBrush}" />
+                        <TextBlock Text="{Binding ToastDetail}"
+                                   Classes="caption"
+                                   IsVisible="{Binding HasToastDetail}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button Grid.Column="2"
+                            Classes="icon-button"
+                            Command="{Binding DismissToastCommand}"
+                            Width="28"
+                            Height="28"
+                            VerticalAlignment="Top"
+                            ToolTip.Tip="Dismiss">
+                        <Path Classes="icon small" Data="M18 6 6 18 M6 6l12 12" />
+                    </Button>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

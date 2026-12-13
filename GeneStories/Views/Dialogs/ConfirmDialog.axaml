@@ -1,0 +1,101 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="GeneStories.Views.Dialogs.ConfirmDialog"
+        Width="500"
+        SizeToContent="Height"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowDecorations="None"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource GsSurfaceBrush}"
+        FontFamily="{DynamicResource GsBodyFont}">
+
+    <Border BorderBrush="{DynamicResource GsWindowBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="0">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+            <!-- Custom draggable header -->
+            <Border Name="HeaderBar"
+                    Grid.Row="0"
+                    Height="52"
+                    Padding="22,0,12,0"
+                    Background="{DynamicResource GsSurfaceBrush}"
+                    PointerPressed="OnHeaderPressed">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Border Name="AccentDot"
+                            Width="9"
+                            Height="9"
+                            CornerRadius="5"
+                            Background="{DynamicResource GsAccentBrush}"
+                            VerticalAlignment="Center"
+                            Margin="0,0,12,0" />
+                    <TextBlock Name="TitleText"
+                               Grid.Column="1"
+                               Text="Confirm"
+                               FontFamily="{DynamicResource GsDisplayFont}"
+                               FontSize="20"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource GsTextPrimaryBrush}"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                    <Button Grid.Column="2"
+                            Classes="caption close"
+                            Click="OnCloseClick"
+                            ToolTip.Tip="Close">
+                        <Path Classes="icon small"
+                              Stroke="{DynamicResource GsTextSecondaryBrush}"
+                              Data="M18 6 6 18 M6 6l12 12" />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <Border Grid.Row="0"
+                    Height="1"
+                    VerticalAlignment="Bottom"
+                    Background="{DynamicResource GsBorderBrush}" />
+
+            <!-- Body -->
+            <StackPanel Grid.Row="1" Margin="30,24,30,8" Spacing="14">
+                <Border Name="IconShell"
+                        Width="52"
+                        Height="52"
+                        CornerRadius="16"
+                        Background="{DynamicResource GsAccentSoftBrush}"
+                        HorizontalAlignment="Left">
+                    <Path Name="DialogIcon"
+                          Classes="icon large accent"
+                          Data="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z M12 16v-4 M12 8h.01" />
+                </Border>
+                <TextBlock Name="MessageText"
+                           Classes="body"
+                           TextWrapping="Wrap"
+                           MaxWidth="430"
+                           HorizontalAlignment="Left" />
+            </StackPanel>
+
+            <!-- Footer -->
+            <Border Grid.Row="2"
+                    Padding="30,14,30,24">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                    <TextBlock Name="HintText"
+                               Classes="caption"
+                               VerticalAlignment="Center"
+                               Text="This change cannot be undone."
+                               IsVisible="False" />
+                    <Button Name="CancelButton"
+                            Grid.Column="1"
+                            Classes="secondary"
+                            Content="Cancel"
+                            MinWidth="104"
+                            Click="OnCancelClick" />
+                    <Button Name="ConfirmButton"
+                            Grid.Column="2"
+                            Classes="primary"
+                            Content="Confirm"
+                            MinWidth="128"
+                            Click="OnConfirmClick" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

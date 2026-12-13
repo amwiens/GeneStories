@@ -1,0 +1,111 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="GeneStories.Views.Dialogs.NewDatabaseDialog"
+        Width="580"
+        SizeToContent="Height"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowDecorations="None"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource GsSurfaceBrush}"
+        FontFamily="{DynamicResource GsBodyFont}"
+        KeyDown="OnWindowKeyDown">
+
+    <Border BorderBrush="{DynamicResource GsWindowBorderBrush}" BorderThickness="1">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+
+            <!-- Header -->
+            <Border Grid.Row="0"
+                    Height="52"
+                    Padding="22,0,12,0"
+                    PointerPressed="OnHeaderPressed">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Path Classes="icon small accent"
+                          Data="M12 3c4.97 0 9 1.34 9 3s-4.03 3-9 3-9-1.34-9-3 4.03-3 9-3Z M3 6v6c0 1.66 4.03 3 9 3s9-1.34 9-3V6 M3 12v6c0 1.66 4.03 3 9 3s9-1.34 9-3v-6"
+                          Margin="0,0,12,0" />
+                    <TextBlock Grid.Column="1"
+                               Text="New archive"
+                               FontFamily="{DynamicResource GsDisplayFont}"
+                               FontSize="20"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource GsTextPrimaryBrush}"
+                               VerticalAlignment="Center" />
+                    <Button Grid.Column="2"
+                            Classes="caption close"
+                            Click="OnCancelClick"
+                            ToolTip.Tip="Close">
+                        <Path Classes="icon small"
+                              Stroke="{DynamicResource GsTextSecondaryBrush}"
+                              Data="M18 6 6 18 M6 6l12 12" />
+                    </Button>
+                </Grid>
+            </Border>
+            <Border Grid.Row="0" Height="1" VerticalAlignment="Bottom" Background="{DynamicResource GsBorderBrush}" />
+
+            <!-- Body -->
+            <StackPanel Grid.Row="1" Margin="30,24,30,10" Spacing="20">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <Border Width="54" Height="54" CornerRadius="16" Background="{DynamicResource GsAccentSoftBrush}">
+                        <Path Classes="icon large accent" Data="M7 20h10 M10 20c5.5-2.5.8-6.4 3-10 M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8Z M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 2-4.6-2.7.1-4.4.7-5.2 2Z" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="5" VerticalAlignment="Center">
+                        <TextBlock Classes="eyebrow" Text="BEGIN A FAMILY STORY" />
+                        <TextBlock Classes="h2" Text="Name your archive" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Classes="body"
+                           TextWrapping="Wrap"
+                           Text="Give this collection of people, places and keepsakes a name. You can rename it later from Settings." />
+
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="field-label" Text="Archive name" />
+                    <TextBox Name="NameBox"
+                             PlaceholderText="e.g. The Whitmore Family Archive"
+                             MaxLength="120" />
+                    <TextBlock Name="ValidationText"
+                               Classes="danger"
+                               FontSize="11.5"
+                               IsVisible="False"
+                               Text="Please enter a name for the archive." />
+                </StackPanel>
+
+                <Border Classes="inset" Padding="16,14">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                        <Border Width="38" Height="38" CornerRadius="19" Background="{DynamicResource GsSageSoftBrush}">
+                            <Path Classes="icon sage" Data="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Classes="h3" FontSize="13.5" Text="Start with an example family" />
+                            <TextBlock Classes="caption"
+                                       Text="Four generations of the Ashfords, with places, stories and a sample document." />
+                        </StackPanel>
+                        <CheckBox Name="SampleCheck"
+                                  Grid.Column="2"
+                                  IsChecked="True"
+                                  VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+            </StackPanel>
+
+            <!-- Footer -->
+            <Border Grid.Row="2" Padding="30,12,30,24">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                    <TextBlock Classes="caption"
+                               VerticalAlignment="Center"
+                               Text="Saved as a single portable .db file" />
+                    <Button Grid.Column="1"
+                            Classes="secondary"
+                            Content="Cancel"
+                            MinWidth="104"
+                            Click="OnCancelClick" />
+                    <Button Grid.Column="2"
+                            Classes="primary"
+                            Content="Create archive"
+                            MinWidth="150"
+                            Click="OnCreateClick" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

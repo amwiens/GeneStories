@@ -1,0 +1,135 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:GeneStories.ViewModels"
+        x:Class="GeneStories.Views.Dialogs.FamilyEditorDialog"
+        x:DataType="vm:FamilyEditorViewModel"
+        Width="820"
+        Height="780"
+        MinWidth="680"
+        MinHeight="580"
+        CanResize="True"
+        ShowInTaskbar="False"
+        WindowDecorations="None"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource GsSurfaceBrush}"
+        FontFamily="{DynamicResource GsBodyFont}">
+
+    <Border BorderBrush="{DynamicResource GsWindowBorderBrush}" BorderThickness="1">
+        <Grid RowDefinitions="Auto,*,Auto">
+
+            <Border Grid.Row="0" Height="52" Padding="22,0,12,0" PointerPressed="OnHeaderPressed">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Path Classes="icon small sage"
+                          Data="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"
+                          Margin="0,0,12,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding KindLabel}"
+                               FontFamily="{DynamicResource GsDisplayFont}" FontSize="20" FontWeight="SemiBold"
+                               Foreground="{DynamicResource GsTextPrimaryBrush}" VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Classes="caption close" Click="OnCancelClick" ToolTip.Tip="Close">
+                        <Path Classes="icon small" Stroke="{DynamicResource GsTextSecondaryBrush}" Data="M18 6 6 18 M6 6l12 12" />
+                    </Button>
+                </Grid>
+            </Border>
+            <Border Grid.Row="0" Height="1" VerticalAlignment="Bottom" Background="{DynamicResource GsBorderBrush}" />
+
+            <ScrollViewer Grid.Row="1">
+                <StackPanel Margin="28,24,28,22" Spacing="22">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="15">
+                        <Border Classes="avatar large" Width="58" Height="58" CornerRadius="20" Background="{DynamicResource GsSageSoftBrush}">
+                            <TextBlock Text="{Binding Initials}" FontFamily="{DynamicResource GsDisplayFont}" FontSize="18"
+                                       FontWeight="SemiBold" Foreground="{DynamicResource GsSageBrush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                            <TextBlock Classes="h2" Text="{Binding PreviewName}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="caption" Text="{Binding MarriagePreview}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Classes="divider" />
+
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="section-label" Text="PARTNERS" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="field-label" Text="First partner" />
+                                <ComboBox ItemsSource="{Binding PersonOptions}" SelectedItem="{Binding SelectedPartner1, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="6">
+                                <TextBlock Classes="field-label" Text="Second partner" />
+                                <ComboBox ItemsSource="{Binding PersonOptions}" SelectedItem="{Binding SelectedPartner2, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="section-label" Text="MARRIAGE" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="field-label" Text="Marriage date" />
+                                <TextBox PlaceholderText="e.g. 4 Oct 1902" Text="{Binding MarriageDate, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="6">
+                                <TextBlock Classes="field-label" Text="Marriage place" />
+                                <ComboBox ItemsSource="{Binding PlaceOptions}" SelectedItem="{Binding SelectedMarriagePlace, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="section-label" Text="CHILDREN" />
+                                <TextBlock Classes="caption" Text="{Binding ChildrenSummary}" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Classes="secondary" Padding="12,7" Command="{Binding AddChildCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <Path Classes="icon small" Data="M5 12h14 M12 5v14" />
+                                    <TextBlock Text="Add child" FontSize="12" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+
+                        <ItemsControl ItemsSource="{Binding Children}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ChildLinkEditorViewModel">
+                                    <Border Classes="inset" Margin="0,0,0,8" Padding="10">
+                                        <Grid ColumnDefinitions="1.5*,0.9*,Auto" ColumnSpacing="8">
+                                            <ComboBox Classes="compact" ItemsSource="{Binding PersonOptions}" SelectedItem="{Binding SelectedChild, Mode=TwoWay}" />
+                                            <ComboBox Grid.Column="1" Classes="compact" ItemsSource="{Binding RelationshipOptions}" SelectedItem="{Binding SelectedRelationship, Mode=TwoWay}" />
+                                            <Button Grid.Column="2" Classes="icon-button" Width="32" Height="32" Command="{Binding RemoveCommand}" ToolTip.Tip="Remove child">
+                                                <Path Classes="icon small danger" Data="M3 6h18 M8 6V4h8v2 M19 6l-1 14H6L5 6 M10 11v6 M14 11v6" />
+                                            </Button>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Classes="caption" Text="Children are listed with their relationship to this couple." TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="field-label" Text="Notes" />
+                        <TextBox Classes="multiline" Height="110"
+                                 PlaceholderText="Where the family lived, how they met, stories worth keeping…"
+                                 Text="{Binding Notes, Mode=TwoWay}" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <Border Grid.Row="2" BorderBrush="{DynamicResource GsBorderBrush}" BorderThickness="0,1,0,0" Padding="28,15" Background="{DynamicResource GsSurfaceAltBrush}">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                    <TextBlock Classes="caption" VerticalAlignment="Center" Text="{Binding ValidationMessage}" TextTrimming="CharacterEllipsis" />
+                    <Button Grid.Column="1" Classes="ghost" Content="Cancel" Click="OnCancelClick" />
+                    <Button Grid.Column="2" Classes="primary" MinWidth="120" Click="OnSaveClick" IsEnabled="{Binding CanSave}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Path Classes="icon small" Stroke="{DynamicResource GsAccentTextBrush}" Data="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z M17 21v-8H7v8 M7 3v5h8" />
+                            <TextBlock Text="Save family" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

@@ -1,0 +1,266 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GeneStories.ViewModels"
+             xmlns:models="using:GeneStories.Models"
+             x:Class="GeneStories.Views.PlacesView"
+             x:DataType="vm:PlacesViewModel">
+
+    <Grid Background="{DynamicResource GsAppBackgroundBrush}" RowDefinitions="Auto,*">
+
+        <Border Grid.Row="0" Padding="34,28,34,18">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="7">
+                    <TextBlock Classes="eyebrow" Text="PLACES" />
+                    <TextBlock Classes="h1" Text="The ground beneath the story" />
+                    <TextBlock Classes="body" Text="Towns, parishes and countries anchor each life to a real corner of the world." />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="primary" Command="{Binding AddPlaceCommand}" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Path Classes="icon small" Stroke="{DynamicResource GsAccentTextBrush}" Data="M5 12h14 M12 5v14" />
+                        <TextBlock Text="Add place" FontWeight="SemiBold" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" ColumnDefinitions="370,*" ColumnSpacing="20" Margin="34,0,34,34">
+
+            <!-- Place list -->
+            <Border Classes="card" Padding="0" ClipToBounds="True">
+                <Grid RowDefinitions="Auto,Auto,*">
+
+                    <Border Grid.Row="0" Classes="search-shell" Margin="14,14,14,6">
+                        <Grid>
+                            <Path Classes="icon small"
+                                  Data="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z M21 21l-4.3-4.3"
+                                  HorizontalAlignment="Left"
+                                  Margin="12,0,0,0" />
+                            <TextBox Classes="search"
+                                     PlaceholderText="Search towns, regions, countries…"
+                                     Text="{Binding SearchText, Mode=TwoWay}" />
+                        </Grid>
+                    </Border>
+
+                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="20,8,20,6">
+                        <TextBlock Classes="section-label" Text="ALL PLACES" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Classes="caption" Text="{Binding ResultSummary}" />
+                    </Grid>
+
+                    <Grid Grid.Row="2">
+                        <ListBox Classes="entity-list"
+                                 ItemsSource="{Binding Places}"
+                                 SelectedItem="{Binding SelectedPlace, Mode=TwoWay}"
+                                 ItemContainerTheme="{StaticResource GsEntityListItem}"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:Place">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="11">
+                                        <Border Width="32" Height="32" CornerRadius="16" Background="{DynamicResource GsAccentSoftBrush}" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Initial}"
+                                                       FontFamily="{DynamicResource GsDisplayFont}"
+                                                       FontSize="13"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource GsAccentBrush}"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontSize="12.5"
+                                                       FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource GsTextPrimaryBrush}" />
+                                            <TextBlock Text="{Binding DisplayLocation}" Classes="caption" FontSize="10.5" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <Path Grid.Column="2" Classes="icon small" Data="m9 18 6-6-6-6" Opacity="0.5" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <Border Background="{DynamicResource GsSurfaceBrush}"
+                                IsVisible="{Binding !HasResults}"
+                                Padding="28">
+                            <StackPanel Spacing="13" VerticalAlignment="Center">
+                                <Border Width="46" Height="46" CornerRadius="15"
+                                        Background="{DynamicResource GsAccentSoftBrush}"
+                                        HorizontalAlignment="Left">
+                                    <Path Classes="icon large accent" Data="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />
+                                </Border>
+                                <TextBlock Text="{Binding EmptyTitle}" Classes="h2" FontSize="21" />
+                                <TextBlock Text="{Binding EmptyMessage}" Classes="body" TextWrapping="Wrap" />
+                                <Button Classes="secondary" HorizontalAlignment="Left" Command="{Binding AddPlaceCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Path Classes="icon small" Data="M5 12h14 M12 5v14" />
+                                        <TextBlock Text="Add a place" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- Detail (read-only) -->
+            <Border Grid.Column="1" Classes="card" Padding="0" ClipToBounds="True">
+                <Grid>
+
+                    <StackPanel IsVisible="{Binding !HasSelection}"
+                                VerticalAlignment="Center"
+                                HorizontalAlignment="Center"
+                                Spacing="14"
+                                MaxWidth="360">
+                        <Border Width="66" Height="66" CornerRadius="22"
+                                Background="{DynamicResource GsAccentSoftBrush}"
+                                HorizontalAlignment="Center">
+                            <Path Classes="icon large accent" Width="28" Height="28"
+                                  Data="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />
+                        </Border>
+                        <TextBlock Classes="h2" HorizontalAlignment="Center" Text="Choose a place" />
+                        <TextBlock Classes="body"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   Text="Select a place to see its details, or add somewhere new to the map." />
+                        <Button Classes="secondary" HorizontalAlignment="Center" Command="{Binding AddPlaceCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Path Classes="icon small" Data="M5 12h14 M12 5v14" />
+                                <TextBlock Text="Add a new place" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <Grid IsVisible="{Binding HasSelection}" RowDefinitions="*,Auto">
+
+                        <ScrollViewer Grid.Row="0">
+                            <StackPanel Margin="28,26,28,22" Spacing="22" DataContext="{Binding SelectedPlace}">
+
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="15">
+                                    <Border Classes="avatar large" Width="58" Height="58" CornerRadius="20" ClipToBounds="True">
+                                        <Grid>
+                                            <Image Source="{Binding $parent[UserControl].((vm:PlacesViewModel)DataContext).PrimaryMediaThumbnail}"
+                                                   Stretch="UniformToFill"
+                                                   IsVisible="{Binding $parent[UserControl].((vm:PlacesViewModel)DataContext).HasPrimaryMediaThumbnail}" />
+                                            <TextBlock Text="{Binding Initial}"
+                                                       FontFamily="{DynamicResource GsDisplayFont}"
+                                                       FontSize="21"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource GsAccentBrush}"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center"
+                                                       IsVisible="{Binding !$parent[UserControl].((vm:PlacesViewModel)DataContext).HasPrimaryMediaThumbnail}" />
+                                        </Grid>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                        <TextBlock Classes="eyebrow" Text="PLACE RECORD" />
+                                        <TextBlock Classes="h2" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Classes="caption" Text="{Binding DisplayLocation}" />
+                                    </StackPanel>
+                                    <Border Grid.Column="2" Classes="chip" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" Spacing="7">
+                                            <Path Classes="icon small" Data="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15" />
+                                            <TextBlock Classes="caption" FontSize="10.5" Text="{Binding TypeLabel}" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+
+                                <Border Classes="divider" />
+
+                                <StackPanel Spacing="12">
+                                    <TextBlock Classes="section-label" Text="IDENTITY" />
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Classes="field-label" Text="Place name" />
+                                            <TextBlock Classes="body" Text="{Binding Name}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="4">
+                                            <TextBlock Classes="field-label" Text="Type" />
+                                            <TextBlock Classes="body" Text="{Binding TypeLabel}" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Classes="field-label" Text="Owner place" />
+                                        <TextBlock Classes="body" Text="{Binding OwnerPlace.Name, TargetNullValue=Top-level place}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                                        <TextBlock Classes="section-label" Text="PLACE DETAILS" />
+                                        <Button Grid.Column="1" Classes="secondary" Padding="10,6" Command="{Binding $parent[UserControl].((vm:PlacesViewModel)DataContext).AddPlaceDetailCommand}">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <Path Classes="icon small" Data="M5 12h14 M12 5v14" />
+                                                <TextBlock Text="Add detail" FontSize="12" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                    <ItemsControl ItemsSource="{Binding Details}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="models:Place">
+                                                <Border Classes="inset" Margin="0,0,0,8" Padding="10">
+                                                    <StackPanel Spacing="3">
+                                                        <TextBlock Classes="body" Text="{Binding Name}" FontWeight="SemiBold" />
+                                                        <TextBlock Classes="caption" Text="{Binding TypeLabel}" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Classes="caption" Text="No place details recorded." IsVisible="{Binding !Details.Count}" />
+                                </StackPanel>
+
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                                        <TextBlock Classes="section-label" Text="COORDINATES" />
+                                        <TextBlock Grid.Column="1" Classes="caption" Text="{Binding CoordinatesLabel}" />
+                                    </Grid>
+                                    <Border Classes="map" Height="158" Padding="16" ClipToBounds="True">
+                                        <Grid>
+                                            <Path Stretch="Fill" Stroke="{DynamicResource GsBorderStrongBrush}" StrokeThickness="1" Opacity="0.45"
+                                                  Data="M0 108 C 60 78, 120 116, 180 92 S 300 50, 400 86 S 520 118, 600 88" />
+                                            <Path Stretch="Fill" Stroke="{DynamicResource GsBorderStrongBrush}" StrokeThickness="1" Opacity="0.3"
+                                                  Data="M0 138 C 80 112, 150 140, 230 118 S 360 86, 460 112 S 550 136, 620 116" />
+                                            <Path Stretch="Fill" Stroke="{DynamicResource GsBorderBrush}" StrokeThickness="1" Opacity="0.4"
+                                                  Data="M120 0 C 140 46, 118 92, 144 150 S 168 220, 152 300" />
+                                            <Path Stretch="Fill" Stroke="{DynamicResource GsBorderBrush}" StrokeThickness="1" Opacity="0.4"
+                                                  Data="M440 0 C 420 50, 446 100, 424 156 S 402 230, 420 300" />
+                                            <Border Width="36" Height="36" CornerRadius="18" Background="{DynamicResource GsAccentBrush}" Opacity="0.15" />
+                                            <Path Classes="icon accent" Width="26" Height="26"
+                                                  Data="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+
+                                <StackPanel Spacing="4">
+                                    <TextBlock Classes="field-label" Text="Notes" />
+                                    <TextBlock Classes="body" Text="{Binding Notes, TargetNullValue=No notes recorded.}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <Border Grid.Row="1"
+                                BorderBrush="{DynamicResource GsBorderBrush}"
+                                BorderThickness="0,1,0,0"
+                                Padding="28,15"
+                                Background="{DynamicResource GsSurfaceAltBrush}">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                <Button Classes="danger" Command="{Binding DeletePlaceCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                        <Path Classes="icon small danger" Data="M3 6h18 M8 6V4h8v2 M19 6l-1 14H6L5 6 M10 11v6 M14 11v6" />
+                                        <TextBlock Text="Delete" />
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock Grid.Column="1" />
+                                <Button Grid.Column="2" Classes="primary" Command="{Binding EditPlaceCommand}" MinWidth="120">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Path Classes="icon small" Stroke="{DynamicResource GsAccentTextBrush}" Data="M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                                        <TextBlock Text="Edit place" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>
