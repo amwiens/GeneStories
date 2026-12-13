@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace GeneStories.Models;
+namespace GeneStories.Domain;
 
 public class MediaAttachment
 {

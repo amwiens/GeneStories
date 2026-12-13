@@ -1,13 +1,18 @@
 using Avalonia;
 using Avalonia.Media.Imaging;
+using GeneStories.Application.Abstractions;
 
 namespace GeneStories.Services;
 
-public static class MediaThumbnailService
+/// <summary>
+/// Avalonia-backed thumbnail helper. Creation implements the application
+/// abstraction, while loading is used directly by the presentation layer.
+/// </summary>
+public sealed class MediaThumbnailService : IThumbnailService
 {
     public const int MaximumSize = 200;
 
-    public static byte[]? Create(string filePath)
+    public byte[]? Create(string filePath)
     {
         if (!File.Exists(filePath))
             return null;
@@ -29,7 +34,7 @@ public static class MediaThumbnailService
                 : source.CreateScaledBitmap(new PixelSize(targetWidth, targetHeight));
 
             using var stream = new MemoryStream();
-            thumbnail.Save(stream);
+            thumbnail.Save(stream, PngBitmapEncoderOptions.Default);
             return stream.ToArray();
         }
         catch

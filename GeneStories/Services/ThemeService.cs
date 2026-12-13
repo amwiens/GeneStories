@@ -1,13 +1,14 @@
 using Avalonia;
 using Avalonia.Styling;
+using GeneStories.Application.Abstractions;
 
 namespace GeneStories.Services;
 
 public sealed class ThemeService
 {
-    private readonly SettingsService _settings;
+    private readonly ISettingsStore _settings;
 
-    public ThemeService(SettingsService settings)
+    public ThemeService(ISettingsStore settings)
     {
         _settings = settings;
     }
@@ -55,7 +56,7 @@ public sealed class ThemeService
 
     private void Apply(string theme, bool persist)
     {
-        if (Application.Current is { } application)
+        if (Avalonia.Application.Current is { } application)
         {
             application.RequestedThemeVariant = theme switch
             {

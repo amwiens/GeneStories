@@ -1,3 +1,6 @@
 <Solution>
+  <Project Path="GeneStories.Domain/GeneStories.Domain.csproj" />
+  <Project Path="GeneStories.Application/GeneStories.Application.csproj" />
+  <Project Path="GeneStories.Infrastructure/GeneStories.Infrastructure.csproj" />
   <Project Path="GeneStories/GeneStories.csproj" />
 </Solution>

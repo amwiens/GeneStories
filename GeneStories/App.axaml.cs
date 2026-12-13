@@ -1,14 +1,16 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using GeneStories.Data;
+using GeneStories.Infrastructure;
+using GeneStories.Infrastructure.Persistence;
+using GeneStories.Infrastructure.Settings;
 using GeneStories.Services;
 using GeneStories.ViewModels;
 using GeneStories.Views;
 
 namespace GeneStories;
 
-public partial class App : Application
+public partial class App : Avalonia.Application
 {
     public override void Initialize()
     {
@@ -19,16 +21,29 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var settings = new SettingsService();
+            // Composition root: the only place that knows about concrete infrastructure.
+            var settings = new JsonSettingsStore();
             var theme = new ThemeService(settings);
             theme.ApplyStartupTheme();
 
-            var database = new DatabaseService();
+            var thumbnails = new MediaThumbnailService();
+            var archiveState = new ArchiveState();
+            var archive = new SqliteArchiveService(archiveState, thumbnails);
+            var repository = new SqliteArchiveRepository(archiveState);
+
             var dialogs = new DialogService();
             var toasts = new ToastService();
             var events = new ArchiveEvents();
 
-            var viewModel = new MainViewModel(database, settings, dialogs, theme, toasts, events);
+            var viewModel = new MainViewModel(
+                archive,
+                repository,
+                thumbnails,
+                settings,
+                dialogs,
+                theme,
+                toasts,
+                events);
             var window = new MainWindow
             {
                 DataContext = viewModel,

@@ -1,7 +1,7 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:GeneStories.ViewModels"
-             xmlns:models="using:GeneStories.Models"
+             xmlns:models="using:GeneStories.Domain"
              x:Class="GeneStories.Views.FamiliesView"
              x:DataType="vm:FamiliesViewModel">
 
@@ -36,7 +36,7 @@
                                   HorizontalAlignment="Left"
                                   Margin="12,0,0,0" />
                             <TextBox Classes="search"
-                                     PlaceholderText="Search families or places…"
+                                     PlaceholderText="Search families or places�"
                                      Text="{Binding SearchText, Mode=TwoWay}" />
                         </Grid>
                     </Border>
@@ -57,7 +57,7 @@
                                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="11">
                                         <Border Classes="avatar small" ClipToBounds="True">
                                             <Grid>
-                                                <Image Source="{Binding PrimaryMediaThumbnail}"
+                                                <Image Source="{Binding PrimaryMediaThumbnail, Converter={StaticResource ByteArrayToImage}}"
                                                        Stretch="UniformToFill"
                                                        IsVisible="{Binding HasPrimaryMediaThumbnail}" />
                                                 <TextBlock Text="{Binding Initials}"
@@ -143,9 +143,9 @@
                                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="15">
                                     <Border Classes="avatar large" Width="58" Height="58" CornerRadius="20" Background="{DynamicResource GsSageSoftBrush}" ClipToBounds="True">
                                         <Grid>
-                                            <Image Source="{Binding $parent[UserControl].((vm:FamiliesViewModel)DataContext).PrimaryMediaThumbnail}"
+                                            <Image Source="{Binding PrimaryMediaThumbnail, Converter={StaticResource ByteArrayToImage}}"
                                                    Stretch="UniformToFill"
-                                                   IsVisible="{Binding $parent[UserControl].((vm:FamiliesViewModel)DataContext).HasPrimaryMediaThumbnail}" />
+                                                   IsVisible="{Binding HasPrimaryMediaThumbnail}" />
                                             <TextBlock Text="{Binding Initials}"
                                                        FontFamily="{DynamicResource GsDisplayFont}"
                                                        FontSize="18"
@@ -153,7 +153,7 @@
                                                        Foreground="{DynamicResource GsSageBrush}"
                                                        HorizontalAlignment="Center"
                                                        VerticalAlignment="Center"
-                                                       IsVisible="{Binding !$parent[UserControl].((vm:FamiliesViewModel)DataContext).HasPrimaryMediaThumbnail}" />
+                                                       IsVisible="{Binding !HasPrimaryMediaThumbnail}" />
                                         </Grid>
                                     </Border>
                                     <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
@@ -177,7 +177,7 @@
                                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                                             <Border Width="42" Height="42" CornerRadius="14" ClipToBounds="True">
                                                 <Grid>
-                                                    <Image Source="{Binding Partner1.PrimaryMediaThumbnail}"
+                                                    <Image Source="{Binding Partner1.PrimaryMediaThumbnail, Converter={StaticResource ByteArrayToImage}}"
                                                            Stretch="UniformToFill"
                                                            IsVisible="{Binding Partner1.HasPrimaryMediaThumbnail}" />
                                                     <TextBlock Text="{Binding Partner1.Initials, FallbackValue=?}"
@@ -198,7 +198,7 @@
                                         <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="10">
                                             <Border Width="42" Height="42" CornerRadius="14" ClipToBounds="True">
                                                 <Grid>
-                                                    <Image Source="{Binding Partner2.PrimaryMediaThumbnail}"
+                                                    <Image Source="{Binding Partner2.PrimaryMediaThumbnail, Converter={StaticResource ByteArrayToImage}}"
                                                            Stretch="UniformToFill"
                                                            IsVisible="{Binding Partner2.HasPrimaryMediaThumbnail}" />
                                                     <TextBlock Text="{Binding Partner2.Initials, FallbackValue=?}"
@@ -246,7 +246,7 @@
                                                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                                                         <Border Width="38" Height="38" CornerRadius="13" ClipToBounds="True">
                                                             <Grid>
-                                                                <Image Source="{Binding Child.PrimaryMediaThumbnail}"
+                                                                <Image Source="{Binding Child.PrimaryMediaThumbnail, Converter={StaticResource ByteArrayToImage}}"
                                                                        Stretch="UniformToFill"
                                                                        IsVisible="{Binding Child.HasPrimaryMediaThumbnail}" />
                                                                 <TextBlock Text="{Binding Child.Initials, FallbackValue=?}"

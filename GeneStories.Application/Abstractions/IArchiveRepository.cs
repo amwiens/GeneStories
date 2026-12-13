@@ -1,0 +1,55 @@
+using GeneStories.Application.Models;
+using GeneStories.Domain;
+
+namespace GeneStories.Application.Abstractions;
+
+/// <summary>
+/// Read and write access to the records stored in the open archive.
+/// </summary>
+public interface IArchiveRepository
+{
+    Task<DashboardData> GetDashboardAsync(CancellationToken cancellationToken = default);
+
+    Task<PeoplePageData> GetPeoplePageAsync(CancellationToken cancellationToken = default);
+
+    Task<FamiliesPageData> GetFamiliesPageAsync(CancellationToken cancellationToken = default);
+
+    Task<PlacesPageData> GetPlacesPageAsync(CancellationToken cancellationToken = default);
+
+    Task<LibraryData> GetLibraryAsync(CancellationToken cancellationToken = default);
+
+    Task<int> SavePersonAsync(Person person, CancellationToken cancellationToken = default);
+
+    Task DeletePersonAsync(int personId, CancellationToken cancellationToken = default);
+
+    Task<int> SaveFamilyAsync(
+        Family family,
+        IReadOnlyList<FamilyChildLink> children,
+        CancellationToken cancellationToken = default);
+
+    Task DeleteFamilyAsync(int familyId, CancellationToken cancellationToken = default);
+
+    Task<int> SavePlaceAsync(Place place, CancellationToken cancellationToken = default);
+
+    Task DeletePlaceAsync(int placeId, CancellationToken cancellationToken = default);
+
+    Task<bool> MediaPathExistsAsync(string path, CancellationToken cancellationToken = default);
+
+    Task<int> AddMediaAsync(MediaItem item, CancellationToken cancellationToken = default);
+
+    Task UpdateMediaAsync(MediaItem item, CancellationToken cancellationToken = default);
+
+    Task DeleteMediaAsync(int mediaItemId, CancellationToken cancellationToken = default);
+
+    Task<AttachmentAddResult> AddAttachmentAsync(
+        MediaAttachment attachment,
+        CancellationToken cancellationToken = default);
+
+    Task RemoveAttachmentAsync(int attachmentId, CancellationToken cancellationToken = default);
+
+    Task TogglePrimaryAttachmentAsync(int attachmentId, CancellationToken cancellationToken = default);
+
+    Task AddTagAsync(int mediaItemId, string name, CancellationToken cancellationToken = default);
+
+    Task RemoveTagAsync(int tagId, CancellationToken cancellationToken = default);
+}

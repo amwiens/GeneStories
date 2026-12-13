@@ -6,7 +6,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using GeneStories.Data;
+using GeneStories.Application.Abstractions;
 using GeneStories.Services;
 
 namespace GeneStories.ViewModels;
@@ -32,7 +32,7 @@ public sealed partial class ThemeOption : ObservableObject
 
 public partial class SettingsViewModel : ViewModelBase, IArchivePage
 {
-    private readonly DatabaseService _database;
+    private readonly IArchiveService _archive;
     private readonly DialogService _dialogs;
     private readonly ThemeService _theme;
     private readonly ToastService _toasts;
@@ -43,7 +43,7 @@ public partial class SettingsViewModel : ViewModelBase, IArchivePage
     private bool _suppressTheme;
 
     public SettingsViewModel(
-        DatabaseService database,
+        IArchiveService archive,
         DialogService dialogs,
         ThemeService theme,
         ToastService toasts,
@@ -52,7 +52,7 @@ public partial class SettingsViewModel : ViewModelBase, IArchivePage
         Func<Task> closeArchive,
         Func<Task> refreshShell)
     {
-        _database = database;
+        _archive = archive;
         _dialogs = dialogs;
         _theme = theme;
         _toasts = toasts;
@@ -127,13 +127,13 @@ public partial class SettingsViewModel : ViewModelBase, IArchivePage
 
     public async Task LoadAsync()
     {
-        HasArchive = _database.IsOpen;
-        ArchiveName = _database.ArchiveName ?? string.Empty;
-        ArchivePath = _database.CurrentPath ?? string.Empty;
-        DatabaseFileName = _database.CurrentPath is null ? "No archive open" : Path.GetFileName(_database.CurrentPath);
-        LibraryPath = _database.LibraryDirectory ?? string.Empty;
+        HasArchive = _archive.IsOpen;
+        ArchiveName = _archive.ArchiveName ?? string.Empty;
+        ArchivePath = _archive.CurrentPath ?? string.Empty;
+        DatabaseFileName = _archive.CurrentPath is null ? "No archive open" : Path.GetFileName(_archive.CurrentPath);
+        LibraryPath = _archive.LibraryDirectory ?? string.Empty;
 
-        if (!_database.IsOpen)
+        if (!_archive.IsOpen)
         {
             StatsSummary = "Open or create an archive to see its details.";
             PeopleCount = FamilyCount = PlaceCount = MediaCount = 0;
@@ -143,16 +143,16 @@ public partial class SettingsViewModel : ViewModelBase, IArchivePage
 
         try
         {
-            var stats = await _database.GetStatsAsync();
+            var stats = await _archive.GetStatsAsync();
             PeopleCount = stats.People;
             FamilyCount = stats.Families;
             PlaceCount = stats.Places;
             MediaCount = stats.Media;
             StatsSummary = $"{stats.People} people  ·  {stats.Families} families  ·  {stats.Places} places  ·  {stats.Media} library items";
 
-            if (File.Exists(_database.CurrentPath))
+            if (_archive.CurrentPath is { } path && File.Exists(path))
             {
-                var size = new FileInfo(_database.CurrentPath!).Length;
+                var size = new FileInfo(path).Length;
                 ArchiveSizeLabel = size < 1024 * 1024
                     ? $"{size / 1024.0:0} KB on disk"
                     : $"{size / (1024.0 * 1024.0):0.0} MB on disk";
@@ -190,13 +190,13 @@ public partial class SettingsViewModel : ViewModelBase, IArchivePage
     [RelayCommand]
     private async Task SaveNameAsync()
     {
-        if (!_database.IsOpen || string.IsNullOrWhiteSpace(ArchiveName))
+        if (!_archive.IsOpen || string.IsNullOrWhiteSpace(ArchiveName))
         {
             _toasts.Error("Archive name cannot be empty");
             return;
         }
 
-        if (await _database.RenameArchiveAsync(ArchiveName))
+        if (await _archive.RenameAsync(ArchiveName))
         {
             _toasts.Success("Archive renamed", ArchiveName.Trim());
             await _refreshShell();
@@ -206,17 +206,17 @@ public partial class SettingsViewModel : ViewModelBase, IArchivePage
     [RelayCommand]
     private async Task BackupAsync()
     {
-        if (!_database.IsOpen)
+        if (!_archive.IsOpen)
             return;
 
-        var destination = await _dialogs.PickBackupPathAsync(_database.ArchiveName ?? "Archive");
+        var destination = await _dialogs.PickBackupPathAsync(_archive.ArchiveName ?? "Archive");
         if (destination is null)
             return;
 
         IsBusy = true;
         try
         {
-            var result = await _database.BackupAsync(destination);
+            var result = await _archive.BackupAsync(destination);
             if (result.Success)
                 _toasts.Success("Backup created", Path.GetFileName(destination));
             else
@@ -252,12 +252,12 @@ public partial class SettingsViewModel : ViewModelBase, IArchivePage
     [RelayCommand]
     private async Task OpenFolderAsync()
     {
-        if (!_database.IsOpen || _database.CurrentPath is null)
+        if (!_archive.IsOpen || _archive.CurrentPath is null)
             return;
 
         try
         {
-            var directory = Path.GetDirectoryName(_database.CurrentPath);
+            var directory = Path.GetDirectoryName(_archive.CurrentPath);
             if (!string.IsNullOrWhiteSpace(directory))
                 Process.Start(new ProcessStartInfo(directory) { UseShellExecute = true });
             await Task.CompletedTask;

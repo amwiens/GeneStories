@@ -1,0 +1,553 @@
+using GeneStories.Application.Abstractions;
+using GeneStories.Application.Models;
+using GeneStories.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace GeneStories.Infrastructure.Persistence;
+
+/// <summary>
+/// EF Core implementation of the archive records.
+/// </summary>
+public sealed class SqliteArchiveRepository : IArchiveRepository
+{
+    private readonly ArchiveState _state;
+
+    public SqliteArchiveRepository(ArchiveState state)
+    {
+        _state = state;
+    }
+
+    private GenealogyDbContext CreateContext()
+    {
+        var path = _state.CurrentPath
+            ?? throw new InvalidOperationException("No archive is open.");
+        return SqliteDbContextFactory.Create(path);
+    }
+
+    public async Task<DashboardData> GetDashboardAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+
+        var archive = await db.ArchiveInfo.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
+        var recentPeople = await db.People.AsNoTracking()
+            .OrderByDescending(person => person.UpdatedUtc)
+            .Take(5)
+            .Include(person => person.BirthPlace)
+            .ToListAsync(cancellationToken);
+
+        var recentPlaces = await db.Places.AsNoTracking()
+            .OrderByDescending(place => place.UpdatedUtc)
+            .Take(4)
+            .ToListAsync(cancellationToken);
+
+        var recentMedia = await db.MediaItems.AsNoTracking()
+            .OrderByDescending(item => item.AddedUtc)
+            .Take(4)
+            .ToListAsync(cancellationToken);
+
+        var stats = new ArchiveStats(
+            await db.People.CountAsync(cancellationToken),
+            await db.Families.CountAsync(cancellationToken),
+            await db.Places.CountAsync(cancellationToken),
+            await db.MediaItems.CountAsync(cancellationToken),
+            await db.FamilyChildren.CountAsync(cancellationToken),
+            await db.MediaItems.CountAsync(item => item.Type == MediaType.Image, cancellationToken));
+
+        var datedPeople = await db.People.CountAsync(
+            person => person.BirthDate != null || person.DeathDate != null,
+            cancellationToken);
+
+        var peopleIds = await db.People.AsNoTracking()
+            .Select(person => person.Id)
+            .ToListAsync(cancellationToken);
+
+        var links = await db.FamilyChildren.AsNoTracking()
+            .Select(link => new
+            {
+                link.ChildId,
+                Partner1Id = link.Family!.Partner1Id,
+                Partner2Id = link.Family!.Partner2Id,
+            })
+            .ToListAsync(cancellationToken);
+
+        var parentLinks = links
+            .Select(link => new FamilyParentLink(link.ChildId, link.Partner1Id, link.Partner2Id))
+            .ToList();
+
+        var generations = GenerationCalculator.Calculate(peopleIds, parentLinks);
+
+        return new DashboardData(
+            archive,
+            recentPeople,
+            recentPlaces,
+            recentMedia,
+            stats,
+            datedPeople,
+            generations);
+    }
+
+    public async Task<PeoplePageData> GetPeoplePageAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+
+        var places = await db.Places.AsNoTracking()
+            .OrderBy(place => place.Name)
+            .ToListAsync(cancellationToken);
+
+        var people = await db.People.AsNoTracking()
+            .Include(person => person.BirthPlace)
+            .Include(person => person.DeathPlace)
+            .OrderBy(person => person.Surname)
+            .ThenBy(person => person.GivenName)
+            .ToListAsync(cancellationToken);
+
+        var thumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Person, cancellationToken);
+
+        return new PeoplePageData(people, places, thumbnails);
+    }
+
+    public async Task<FamiliesPageData> GetFamiliesPageAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+
+        var places = await db.Places.AsNoTracking()
+            .OrderBy(place => place.Name)
+            .ToListAsync(cancellationToken);
+
+        var people = await db.People.AsNoTracking()
+            .OrderBy(person => person.Surname)
+            .ThenBy(person => person.GivenName)
+            .ToListAsync(cancellationToken);
+
+        var families = await db.Families.AsNoTracking()
+            .Include(family => family.Partner1)
+            .Include(family => family.Partner2)
+            .Include(family => family.MarriagePlace)
+            .Include(family => family.Children)
+                .ThenInclude(child => child.Child)
+            .OrderBy(family => family.Id)
+            .ToListAsync(cancellationToken);
+
+        var familyThumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Family, cancellationToken);
+        var personThumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Person, cancellationToken);
+
+        return new FamiliesPageData(families, people, places, familyThumbnails, personThumbnails);
+    }
+
+    public async Task<PlacesPageData> GetPlacesPageAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+
+        var places = await db.Places.AsNoTracking()
+            .Include(place => place.OwnerPlace)
+            .Include(place => place.Details)
+            .OrderBy(place => place.Name)
+            .ToListAsync(cancellationToken);
+
+        var thumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Place, cancellationToken);
+
+        return new PlacesPageData(places, thumbnails);
+    }
+
+    public async Task<LibraryData> GetLibraryAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+
+        var people = await db.People.AsNoTracking()
+            .OrderBy(person => person.Surname)
+            .ThenBy(person => person.GivenName)
+            .ToListAsync(cancellationToken);
+
+        var families = await db.Families.AsNoTracking()
+            .Include(family => family.Partner1)
+            .Include(family => family.Partner2)
+            .OrderBy(family => family.Id)
+            .ToListAsync(cancellationToken);
+
+        var places = await db.Places.AsNoTracking()
+            .OrderBy(place => place.Name)
+            .ToListAsync(cancellationToken);
+
+        var media = await db.MediaItems.AsNoTracking()
+            .Include(item => item.Attachments)
+            .Include(item => item.Tags)
+            .OrderByDescending(item => item.AddedUtc)
+            .ToListAsync(cancellationToken);
+
+        foreach (var item in media)
+        {
+            foreach (var attachment in item.Attachments)
+            {
+                attachment.TargetLabel = attachment.LinkType switch
+                {
+                    MediaLinkType.Person => people.FirstOrDefault(person => person.Id == attachment.TargetId)?.FullName
+                        ?? "Missing person",
+                    MediaLinkType.Family => families.FirstOrDefault(family => family.Id == attachment.TargetId)?.DisplayName
+                        ?? "Missing family",
+                    MediaLinkType.Place => places.FirstOrDefault(place => place.Id == attachment.TargetId)?.Name
+                        ?? "Missing place",
+                    _ => "Unlinked item",
+                };
+            }
+        }
+
+        return new LibraryData(people, families, places, media);
+    }
+
+    private static async Task<IReadOnlyDictionary<int, byte[]>> GetPrimaryThumbnailsAsync(
+        GenealogyDbContext db,
+        MediaLinkType linkType,
+        CancellationToken cancellationToken)
+    {
+        var links = await db.MediaAttachments.AsNoTracking()
+            .Include(link => link.MediaItem)
+            .Where(link => link.LinkType == linkType && link.IsPrimary)
+            .ToListAsync(cancellationToken);
+
+        return links
+            .Where(link => link.MediaItem?.Type == MediaType.Image && link.MediaItem.Thumbnail is not null)
+            .GroupBy(link => link.TargetId)
+            .ToDictionary(group => group.Key, group => group.First().MediaItem!.Thumbnail!);
+    }
+
+    public async Task<int> SavePersonAsync(Person person, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+
+        Person target;
+        if (person.Id == 0)
+        {
+            target = new Person { CreatedUtc = person.CreatedUtc };
+            db.People.Add(target);
+        }
+        else
+        {
+            target = await db.People.FirstAsync(existing => existing.Id == person.Id, cancellationToken);
+        }
+
+        CopyPerson(person, target);
+        await db.SaveChangesAsync(cancellationToken);
+        return target.Id;
+    }
+
+    public async Task DeletePersonAsync(int personId, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+        var person = await db.People.FirstOrDefaultAsync(existing => existing.Id == personId, cancellationToken);
+        if (person is null)
+            return;
+
+        db.People.Remove(person);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<int> SaveFamilyAsync(
+        Family family,
+        IReadOnlyList<FamilyChildLink> children,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+
+        Family target;
+        if (family.Id == 0)
+        {
+            target = new Family { CreatedUtc = family.CreatedUtc };
+            db.Families.Add(target);
+        }
+        else
+        {
+            target = await db.Families.FirstAsync(existing => existing.Id == family.Id, cancellationToken);
+        }
+
+        CopyFamily(family, target);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var existingChildren = await db.FamilyChildren
+            .Where(child => child.FamilyId == target.Id)
+            .ToListAsync(cancellationToken);
+
+        if (existingChildren.Count > 0)
+            db.FamilyChildren.RemoveRange(existingChildren);
+
+        foreach (var link in children.DistinctBy(child => child.ChildId))
+        {
+            db.FamilyChildren.Add(new FamilyChild
+            {
+                FamilyId = target.Id,
+                ChildId = link.ChildId,
+                Relationship = link.Relationship,
+            });
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return target.Id;
+    }
+
+    public async Task DeleteFamilyAsync(int familyId, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+        var family = await db.Families.FirstOrDefaultAsync(existing => existing.Id == familyId, cancellationToken);
+        if (family is null)
+            return;
+
+        db.Families.Remove(family);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<int> SavePlaceAsync(Place place, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+
+        Place target;
+        if (place.Id == 0)
+        {
+            target = new Place { CreatedUtc = place.CreatedUtc };
+            db.Places.Add(target);
+        }
+        else
+        {
+            target = await db.Places.FirstAsync(existing => existing.Id == place.Id, cancellationToken);
+        }
+
+        CopyPlace(place, target);
+        await db.SaveChangesAsync(cancellationToken);
+        return target.Id;
+    }
+
+    public async Task DeletePlaceAsync(int placeId, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+        var place = await db.Places.FirstOrDefaultAsync(existing => existing.Id == placeId, cancellationToken);
+        if (place is null)
+            return;
+
+        db.Places.Remove(place);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<bool> MediaPathExistsAsync(string path, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+        return await db.MediaItems.AsNoTracking()
+            .AnyAsync(item => item.FilePath == path, cancellationToken);
+    }
+
+    public async Task<int> AddMediaAsync(MediaItem item, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+
+        var target = new MediaItem
+        {
+            Title = item.Title,
+            Description = item.Description,
+            DateText = item.DateText,
+            FilePath = item.FilePath,
+            Type = item.Type,
+            Thumbnail = item.Thumbnail,
+            AddedUtc = item.AddedUtc,
+        };
+
+        db.MediaItems.Add(target);
+        await db.SaveChangesAsync(cancellationToken);
+        return target.Id;
+    }
+
+    public async Task UpdateMediaAsync(MediaItem item, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+
+        var target = await db.MediaItems
+            .FirstAsync(existing => existing.Id == item.Id, cancellationToken);
+
+        target.Title = item.Title;
+        target.Description = item.Description;
+        target.DateText = item.DateText;
+        target.Type = item.Type;
+        target.Thumbnail = item.Thumbnail;
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task DeleteMediaAsync(int mediaItemId, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+        var item = await db.MediaItems.FirstOrDefaultAsync(existing => existing.Id == mediaItemId, cancellationToken);
+        if (item is null)
+            return;
+
+        db.MediaItems.Remove(item);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<AttachmentAddResult> AddAttachmentAsync(
+        MediaAttachment attachment,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+
+        if (attachment.IsPrimary)
+        {
+            var media = await db.MediaItems.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.Id == attachment.MediaItemId, cancellationToken);
+            if (media?.Type != MediaType.Image)
+                attachment.IsPrimary = false;
+        }
+
+        var duplicate = await db.MediaAttachments.FirstOrDefaultAsync(existing =>
+                existing.MediaItemId == attachment.MediaItemId &&
+                existing.LinkType == attachment.LinkType &&
+                existing.TargetId == attachment.TargetId,
+            cancellationToken);
+
+        if (duplicate is not null)
+        {
+            if (!attachment.IsPrimary)
+                return AttachmentAddResult.AlreadyLinked;
+
+            await ClearOtherPrimariesAsync(
+                db, duplicate.LinkType, duplicate.TargetId, duplicate.Id, cancellationToken);
+            duplicate.IsPrimary = true;
+            await db.SaveChangesAsync(cancellationToken);
+            return AttachmentAddResult.PrimaryUpdated;
+        }
+
+        if (attachment.IsPrimary)
+        {
+            await ClearOtherPrimariesAsync(
+                db, attachment.LinkType, attachment.TargetId, exceptId: null, cancellationToken);
+        }
+
+        db.MediaAttachments.Add(new MediaAttachment
+        {
+            MediaItemId = attachment.MediaItemId,
+            LinkType = attachment.LinkType,
+            TargetId = attachment.TargetId,
+            IsPrimary = attachment.IsPrimary,
+            Caption = attachment.Caption,
+        });
+
+        await db.SaveChangesAsync(cancellationToken);
+        return AttachmentAddResult.Added;
+    }
+
+    public async Task RemoveAttachmentAsync(int attachmentId, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+        var attachment = await db.MediaAttachments
+            .FirstOrDefaultAsync(existing => existing.Id == attachmentId, cancellationToken);
+        if (attachment is null)
+            return;
+
+        db.MediaAttachments.Remove(attachment);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task TogglePrimaryAttachmentAsync(int attachmentId, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+
+        var selected = await db.MediaAttachments
+            .Include(attachment => attachment.MediaItem)
+            .FirstOrDefaultAsync(existing => existing.Id == attachmentId, cancellationToken);
+
+        if (selected?.MediaItem?.Type != MediaType.Image)
+            return;
+
+        if (selected.IsPrimary)
+        {
+            selected.IsPrimary = false;
+        }
+        else
+        {
+            await ClearOtherPrimariesAsync(
+                db, selected.LinkType, selected.TargetId, selected.Id, cancellationToken);
+            selected.IsPrimary = true;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task AddTagAsync(int mediaItemId, string name, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+
+        var existingNames = await db.MediaTags
+            .Where(tag => tag.MediaItemId == mediaItemId)
+            .Select(tag => tag.Name)
+            .ToListAsync(cancellationToken);
+
+        if (existingNames.Any(existing => string.Equals(existing, name, StringComparison.OrdinalIgnoreCase)))
+            return;
+
+        db.MediaTags.Add(new MediaTag { MediaItemId = mediaItemId, Name = name });
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task RemoveTagAsync(int tagId, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+        var tag = await db.MediaTags.FirstOrDefaultAsync(existing => existing.Id == tagId, cancellationToken);
+        if (tag is null)
+            return;
+
+        db.MediaTags.Remove(tag);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task ClearOtherPrimariesAsync(
+        GenealogyDbContext db,
+        MediaLinkType linkType,
+        int targetId,
+        int? exceptId,
+        CancellationToken cancellationToken)
+    {
+        var primaries = await db.MediaAttachments
+            .Include(attachment => attachment.MediaItem)
+            .Where(attachment =>
+                attachment.LinkType == linkType &&
+                attachment.TargetId == targetId &&
+                attachment.IsPrimary &&
+                (exceptId == null || attachment.Id != exceptId))
+            .ToListAsync(cancellationToken);
+
+        foreach (var primary in primaries)
+        {
+            if (primary.MediaItem?.Type == MediaType.Image)
+                primary.IsPrimary = false;
+        }
+    }
+
+    private static void CopyPerson(Person source, Person target)
+    {
+        target.GivenName = source.GivenName;
+        target.Surname = source.Surname;
+        target.Nickname = source.Nickname;
+        target.Sex = source.Sex;
+        target.BirthDate = source.BirthDate;
+        target.BirthPlaceId = source.BirthPlaceId;
+        target.DeathDate = source.DeathDate;
+        target.DeathPlaceId = source.DeathPlaceId;
+        target.UpdatedUtc = source.UpdatedUtc;
+    }
+
+    private static void CopyFamily(Family source, Family target)
+    {
+        target.Partner1Id = source.Partner1Id;
+        target.Partner2Id = source.Partner2Id;
+        target.MarriageDate = source.MarriageDate;
+        target.MarriagePlaceId = source.MarriagePlaceId;
+        target.Notes = source.Notes;
+        target.UpdatedUtc = source.UpdatedUtc;
+    }
+
+    private static void CopyPlace(Place source, Place target)
+    {
+        target.Name = source.Name;
+        target.Type = source.Type;
+        target.OwnerPlaceId = source.OwnerPlaceId;
+        target.Latitude = source.Latitude;
+        target.Longitude = source.Longitude;
+        target.Notes = source.Notes;
+        target.UpdatedUtc = source.UpdatedUtc;
+    }
+}

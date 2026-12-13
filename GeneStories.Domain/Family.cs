@@ -1,8 +1,6 @@
 using System.ComponentModel.DataAnnotations.Schema;
-using System.Linq;
-using Avalonia.Media.Imaging;
 
-namespace GeneStories.Models;
+namespace GeneStories.Domain;
 
 public class Family
 {
@@ -60,11 +58,15 @@ public class Family
         }
     }
 
+    /// <summary>
+    /// Thumbnail image data for the family's primary attached photograph.
+    /// The presentation layer converts this byte array to a bitmap.
+    /// </summary>
     [NotMapped]
-    public Bitmap? PrimaryMediaThumbnail { get; set; }
+    public byte[]? PrimaryMediaThumbnail { get; set; }
 
     [NotMapped]
-    public bool HasPrimaryMediaThumbnail => PrimaryMediaThumbnail is not null;
+    public bool HasPrimaryMediaThumbnail => PrimaryMediaThumbnail is { Length: > 0 };
 
     [NotMapped]
     public string Initials

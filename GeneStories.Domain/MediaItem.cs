@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using System.IO;
 
-namespace GeneStories.Models;
+namespace GeneStories.Domain;
 
 public class MediaItem
 {

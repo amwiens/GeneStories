@@ -1,7 +1,7 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:GeneStories.ViewModels"
-             xmlns:models="using:GeneStories.Models"
+             xmlns:models="using:GeneStories.Domain"
              x:Class="GeneStories.Views.PlacesView"
              x:DataType="vm:PlacesViewModel">
 
@@ -36,7 +36,7 @@
                                   HorizontalAlignment="Left"
                                   Margin="12,0,0,0" />
                             <TextBox Classes="search"
-                                     PlaceholderText="Search towns, regions, countries…"
+                                     PlaceholderText="Search towns, regions, countries�"
                                      Text="{Binding SearchText, Mode=TwoWay}" />
                         </Grid>
                     </Border>
@@ -137,9 +137,9 @@
                                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="15">
                                     <Border Classes="avatar large" Width="58" Height="58" CornerRadius="20" ClipToBounds="True">
                                         <Grid>
-                                            <Image Source="{Binding $parent[UserControl].((vm:PlacesViewModel)DataContext).PrimaryMediaThumbnail}"
+                                            <Image Source="{Binding PrimaryMediaThumbnail, Converter={StaticResource ByteArrayToImage}}"
                                                    Stretch="UniformToFill"
-                                                   IsVisible="{Binding $parent[UserControl].((vm:PlacesViewModel)DataContext).HasPrimaryMediaThumbnail}" />
+                                                   IsVisible="{Binding HasPrimaryMediaThumbnail}" />
                                             <TextBlock Text="{Binding Initial}"
                                                        FontFamily="{DynamicResource GsDisplayFont}"
                                                        FontSize="21"
@@ -147,7 +147,7 @@
                                                        Foreground="{DynamicResource GsAccentBrush}"
                                                        HorizontalAlignment="Center"
                                                        VerticalAlignment="Center"
-                                                       IsVisible="{Binding !$parent[UserControl].((vm:PlacesViewModel)DataContext).HasPrimaryMediaThumbnail}" />
+                                                       IsVisible="{Binding !HasPrimaryMediaThumbnail}" />
                                         </Grid>
                                     </Border>
                                     <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">

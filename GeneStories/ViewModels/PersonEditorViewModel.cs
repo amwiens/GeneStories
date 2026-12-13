@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
-using GeneStories.Models;
+using GeneStories.Domain;
 
 namespace GeneStories.ViewModels;
 

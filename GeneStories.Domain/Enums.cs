@@ -1,4 +1,4 @@
-namespace GeneStories.Models;
+namespace GeneStories.Domain;
 
 public enum Sex
 {

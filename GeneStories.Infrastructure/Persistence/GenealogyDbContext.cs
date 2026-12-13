@@ -1,7 +1,7 @@
-using GeneStories.Models;
+using GeneStories.Domain;
 using Microsoft.EntityFrameworkCore;
 
-namespace GeneStories.Data;
+namespace GeneStories.Infrastructure.Persistence;
 
 public class GenealogyDbContext : DbContext
 {

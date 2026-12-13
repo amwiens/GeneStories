@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -8,7 +7,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using GeneStories.Data;
+using GeneStories.Application.Abstractions;
 using GeneStories.Services;
 
 namespace GeneStories.ViewModels;
@@ -20,8 +19,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private static readonly IBrush WarningBrush = new SolidColorBrush(Color.Parse("#E0B36A"));
     private static readonly IBrush InfoBrush = new SolidColorBrush(Color.Parse("#C9A45C"));
 
-    private readonly DatabaseService _database;
-    private readonly SettingsService _settings;
+    private readonly IArchiveService _archive;
+    private readonly ISettingsStore _settings;
     private readonly DialogService _dialogs;
     private readonly ThemeService _theme;
     private readonly ToastService _toasts;
@@ -30,34 +29,37 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     private bool _suppressNavigation;
 
     public MainViewModel(
-        DatabaseService database,
-        SettingsService settings,
+        IArchiveService archive,
+        IArchiveRepository repository,
+        IThumbnailService thumbnails,
+        ISettingsStore settings,
         DialogService dialogs,
         ThemeService theme,
         ToastService toasts,
         ArchiveEvents events)
     {
-        _database = database;
+        _archive = archive;
         _settings = settings;
         _dialogs = dialogs;
         _theme = theme;
         _toasts = toasts;
         _events = events;
 
-        PeoplePage = new PeopleViewModel(database, dialogs, toasts, events);
-        FamiliesPage = new FamiliesViewModel(database, dialogs, toasts, events);
-        PlacesPage = new PlacesViewModel(database, dialogs, toasts, events);
-        LibraryPage = new LibraryViewModel(database, dialogs, toasts, events);
+        PeoplePage = new PeopleViewModel(archive, repository, dialogs, toasts, events);
+        FamiliesPage = new FamiliesViewModel(archive, repository, dialogs, toasts, events);
+        PlacesPage = new PlacesViewModel(archive, repository, dialogs, toasts, events);
+        LibraryPage = new LibraryViewModel(archive, repository, thumbnails, dialogs, toasts, events);
 
         Dashboard = new DashboardViewModel(
-            database,
+            archive,
+            repository,
             OpenPeopleAndCreateAsync,
             OpenFamiliesAndCreateAsync,
             OpenPlacesAndCreateAsync,
             OpenLibraryAndImportAsync);
 
         SettingsPage = new SettingsViewModel(
-            database,
+            archive,
             dialogs,
             theme,
             toasts,
@@ -207,14 +209,14 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         BusyMessage = "Creating your archive…";
         try
         {
-            var result = await _database.CreateAsync(path, request.Name, request.SeedSample);
+            var result = await _archive.CreateAsync(path, request.Name, request.SeedSample);
             if (!result.Success)
             {
                 await _dialogs.ShowErrorAsync("Archive could not be created", result.Error ?? "Unknown error");
                 return;
             }
 
-            await EnterArchiveAsync(path, _database.ArchiveName ?? request.Name);
+            await EnterArchiveAsync(path, _archive.ArchiveName ?? request.Name);
             _toasts.Success("Your archive is ready", request.Name);
         }
         finally
@@ -246,7 +248,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         if (!confirmed)
             return;
 
-        _database.Close();
+        _archive.Close();
         IsDatabaseOpen = false;
         ArchiveName = string.Empty;
         ArchivePath = string.Empty;
@@ -290,15 +292,15 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         BusyMessage = "Opening your archive…";
         try
         {
-            var result = await _database.OpenAsync(path);
+            var result = await _archive.OpenAsync(path);
             if (!result.Success)
             {
                 await _dialogs.ShowErrorAsync("Archive could not be opened", result.Error ?? "Unknown error");
                 return;
             }
 
-            await EnterArchiveAsync(path, _database.ArchiveName ?? Path.GetFileNameWithoutExtension(path));
-            _toasts.Success("Archive opened", _database.ArchiveName ?? string.Empty);
+            await EnterArchiveAsync(path, _archive.ArchiveName ?? Path.GetFileNameWithoutExtension(path));
+            _toasts.Success("Archive opened", _archive.ArchiveName ?? string.Empty);
         }
         finally
         {
@@ -323,8 +325,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     private async Task RefreshShellAsync()
     {
-        ArchiveName = _database.ArchiveName ?? ArchiveName;
-        if (_database.CurrentPath is { } path)
+        ArchiveName = _archive.ArchiveName ?? ArchiveName;
+        if (_archive.CurrentPath is { } path)
         {
             ArchiveFileName = Path.GetFileName(path);
             ArchivePath = path;
@@ -406,7 +408,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
         try
         {
-            var stats = await _database.GetStatsAsync();
+            var stats = await _archive.GetStatsAsync();
             SetBadge("people", stats.People);
             SetBadge("families", stats.Families);
             SetBadge("places", stats.Places);

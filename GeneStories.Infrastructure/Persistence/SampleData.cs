@@ -1,6 +1,6 @@
-﻿using GeneStories.Models;
+using GeneStories.Domain;
 
-namespace GeneStories.Data;
+namespace GeneStories.Infrastructure.Persistence;
 
 public static class SampleData
 {
