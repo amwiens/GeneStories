@@ -539,7 +539,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MediaTags_MediaItemId_Name"" ON ""MediaTa
         await using var db = CreateContext();
         var people = await db.People.CountAsync(cancellationToken);
         var families = await db.Families.CountAsync(cancellationToken);
-        var places = await db.Places.CountAsync(cancellationToken);
+        var places = await db.Places.CountAsync(place => place.OwnerPlaceId == null, cancellationToken);
         var media = await db.MediaItems.CountAsync(cancellationToken);
         var children = await db.FamilyChildren.CountAsync(cancellationToken);
         var photos = await db.MediaItems.CountAsync(m => m.Type == MediaType.Image, cancellationToken);
