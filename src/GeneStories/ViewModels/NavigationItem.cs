@@ -210,6 +210,7 @@ public static class OptionLists
         new AttachmentKindOption("person", "Person"),
         new AttachmentKindOption("family", "Family"),
         new AttachmentKindOption("place", "Place"),
+        new AttachmentKindOption("placeDetail", "Place details"),
     };
 
     public static IReadOnlyList<MediaFilterOption> MediaFilters { get; } = new[]
@@ -234,6 +235,23 @@ public static class OptionLists
         options.AddRange(places
             .Where(place => place.OwnerPlaceId is null)
             .Select(place => new PlaceOption(place, place.Name)));
+        return options;
+    }
+
+    public static List<PlaceOption> BuildPlaceDetailOptions(IEnumerable<Place> places)
+    {
+        var allPlaces = places.ToList();
+        var owners = allPlaces.ToDictionary(place => place.Id);
+        var options = new List<PlaceOption> { PlaceOption.None };
+        options.AddRange(allPlaces
+            .Where(place => place.OwnerPlaceId.HasValue)
+            .OrderBy(place => owners.TryGetValue(place.OwnerPlaceId!.Value, out var owner) ? owner.Name : string.Empty)
+            .ThenBy(place => place.Name)
+            .Select(place => new PlaceOption(
+                place,
+                owners.TryGetValue(place.OwnerPlaceId!.Value, out var owner)
+                    ? $"{owner.Name} — {place.Name}"
+                    : place.Name)));
         return options;
     }
 

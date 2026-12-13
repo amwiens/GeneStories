@@ -44,6 +44,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
     private List<PersonOption> _personTargets = new() { PersonOption.None };
     private List<FamilyOption> _familyTargets = new() { FamilyOption.None };
     private List<PlaceOption> _placeTargets = new() { PlaceOption.None };
+    private List<PlaceOption> _placeDetailTargets = new() { PlaceOption.None };
     private int? _selectedMediaId;
     private int? _selectedWebsiteId;
     private bool _isDetailsOpen;
@@ -143,6 +144,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
             _personTargets = OptionLists.BuildPersonOptions(data.People);
             _familyTargets = OptionLists.BuildFamilyOptions(data.Families);
             _placeTargets = OptionLists.BuildPlaceOptions(data.Places);
+            _placeDetailTargets = OptionLists.BuildPlaceDetailOptions(data.Places);
 
             foreach (var item in data.Media)
                 _allCards.Add(new MediaCardViewModel(item, SelectCard));
@@ -202,6 +204,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
             PersonTargets = _personTargets,
             FamilyTargets = _familyTargets,
             PlaceTargets = _placeTargets,
+            PlaceDetailTargets = _placeDetailTargets,
         };
         editor.SelectedPerson = _personTargets[0];
         editor.SelectedFamily = _familyTargets[0];
@@ -265,6 +268,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
             PersonTargets = _personTargets,
             FamilyTargets = _familyTargets,
             PlaceTargets = _placeTargets,
+            PlaceDetailTargets = _placeDetailTargets,
         };
         WebsiteEditor = editor;
         _selectedWebsiteId = website.Id;
@@ -466,6 +470,10 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
             case "place":
                 attachment.LinkType = MediaLinkType.Place;
                 attachment.TargetId = editor.SelectedPlace.Value!.Id;
+                break;
+            case "placeDetail":
+                attachment.LinkType = MediaLinkType.Place;
+                attachment.TargetId = editor.SelectedPlaceDetail.Value!.Id;
                 break;
         }
 
@@ -760,6 +768,11 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
                     attachment.LinkType = MediaLinkType.Place;
                     attachment.TargetId = Editor.SelectedPlace.Value!.Id;
                     attachment.TargetLabel = Editor.SelectedPlace.Value!.Name;
+                    break;
+                case "placeDetail":
+                    attachment.LinkType = MediaLinkType.Place;
+                    attachment.TargetId = Editor.SelectedPlaceDetail.Value!.Id;
+                    attachment.TargetLabel = Editor.SelectedPlaceDetail.Value!.Name;
                     break;
             }
 

@@ -87,6 +87,7 @@ public sealed partial class WebsiteEditorViewModel : ObservableObject
     public List<PersonOption> PersonTargets { get; set; } = new() { PersonOption.None };
     public List<FamilyOption> FamilyTargets { get; set; } = new() { FamilyOption.None };
     public List<PlaceOption> PlaceTargets { get; set; } = new() { PlaceOption.None };
+    public List<PlaceOption> PlaceDetailTargets { get; set; } = new() { PlaceOption.None };
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSave))]
@@ -108,6 +109,7 @@ public sealed partial class WebsiteEditorViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowPersonTarget))]
     [NotifyPropertyChangedFor(nameof(ShowFamilyTarget))]
     [NotifyPropertyChangedFor(nameof(ShowPlaceTarget))]
+    [NotifyPropertyChangedFor(nameof(ShowPlaceDetailTarget))]
     [NotifyPropertyChangedFor(nameof(CanAttach))]
     public partial AttachmentKindOption SelectedAttachmentKind { get; set; }
 
@@ -123,17 +125,23 @@ public sealed partial class WebsiteEditorViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanAttach))]
     public partial PlaceOption SelectedPlace { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanAttach))]
+    public partial PlaceOption SelectedPlaceDetail { get; set; } = PlaceOption.None;
+
     public bool CanSave => !string.IsNullOrWhiteSpace(Url) && !string.IsNullOrWhiteSpace(Name);
     public bool CanAttach => SelectedAttachmentKind?.Key switch
     {
         "person" => SelectedPerson.Value is not null,
         "family" => SelectedFamily.Value is not null,
         "place" => SelectedPlace.Value is not null,
+        "placeDetail" => SelectedPlaceDetail.Value is not null,
         _ => false,
     };
     public bool ShowPersonTarget => SelectedAttachmentKind?.Key == "person";
     public bool ShowFamilyTarget => SelectedAttachmentKind?.Key == "family";
     public bool ShowPlaceTarget => SelectedAttachmentKind?.Key == "place";
+    public bool ShowPlaceDetailTarget => SelectedAttachmentKind?.Key == "placeDetail";
     public string AttachmentSummary => Attachments.Count switch
     {
         0 => "Not linked to anyone yet",
