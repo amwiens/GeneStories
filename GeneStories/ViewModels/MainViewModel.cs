@@ -49,6 +49,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         FamiliesPage = new FamiliesViewModel(archive, repository, dialogs, toasts, events);
         PlacesPage = new PlacesViewModel(archive, repository, dialogs, toasts, events);
         LibraryPage = new LibraryViewModel(archive, repository, thumbnails, dialogs, toasts, events);
+        MediaDetailPage = new MediaDetailViewModel(LibraryPage, () => CurrentPage = LibraryPage);
+        LibraryPage.DetailsRequested += () => CurrentPage = MediaDetailPage;
+        LibraryPage.DetailsClosed += () => CurrentPage = LibraryPage;
 
         Dashboard = new DashboardViewModel(
             archive,
@@ -96,6 +99,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public FamiliesViewModel FamiliesPage { get; }
     public PlacesViewModel PlacesPage { get; }
     public LibraryViewModel LibraryPage { get; }
+    public MediaDetailViewModel MediaDetailPage { get; }
     public SettingsViewModel SettingsPage { get; }
     public ObservableCollection<NavigationItem> NavigationItems { get; }
     public ObservableCollection<RecentArchiveItemViewModel> RecentArchives { get; } = new();
@@ -172,6 +176,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     {
         if (_suppressNavigation || value is null || !IsDatabaseOpen)
             return;
+
+        if (value.Key != "library")
+            LibraryPage.CloseDetails();
 
         _ = LoadPageAsync(value);
     }
