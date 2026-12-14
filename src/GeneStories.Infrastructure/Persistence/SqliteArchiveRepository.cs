@@ -174,6 +174,15 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             .OrderByDescending(item => item.AddedUtc)
             .ToListAsync(cancellationToken);
 
+        var websites = await db.Websites.AsNoTracking()
+            .Include(website => website.Attachments)
+            .Include(website => website.OwnerSite)
+            .Include(website => website.SubPages)
+                .ThenInclude(subPage => subPage.Attachments)
+            .OrderBy(website => website.OwnerSiteId)
+            .ThenBy(website => website.Url)
+            .ToListAsync(cancellationToken);
+
         foreach (var item in media)
         {
             foreach (var attachment in item.Attachments)
@@ -191,7 +200,24 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             }
         }
 
-        return new LibraryData(people, families, places, media);
+        foreach (var website in websites.SelectMany(website => website.SubPages.Append(website)))
+        {
+            foreach (var attachment in website.Attachments)
+            {
+                attachment.TargetLabel = attachment.LinkType switch
+                {
+                    MediaLinkType.Person => people.FirstOrDefault(person => person.Id == attachment.TargetId)?.FullName
+                        ?? "Missing person",
+                    MediaLinkType.Family => families.FirstOrDefault(family => family.Id == attachment.TargetId)?.DisplayName
+                        ?? "Missing family",
+                    MediaLinkType.Place => places.FirstOrDefault(place => place.Id == attachment.TargetId)?.Name
+                        ?? "Missing place",
+                    _ => "Unlinked item",
+                };
+            }
+        }
+
+        return new LibraryData(people, families, places, media, websites);
     }
 
     private static async Task<IReadOnlyDictionary<int, byte[]>> GetPrimaryThumbnailsAsync(
@@ -376,6 +402,87 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             return;
 
         db.MediaItems.Remove(item);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<int> AddWebsiteAsync(Website website, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+        var target = new Website
+        {
+            Url = website.Url,
+            Name = website.Name,
+            PostDate = website.PostDate,
+            Content = website.Content,
+            OwnerSiteId = website.OwnerSiteId,
+        };
+        db.Websites.Add(target);
+        await db.SaveChangesAsync(cancellationToken);
+        return target.Id;
+    }
+
+    public async Task UpdateWebsiteAsync(Website website, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+        var target = await db.Websites.FirstAsync(existing => existing.Id == website.Id, cancellationToken);
+        target.Url = website.Url;
+        target.Name = website.Name;
+        target.PostDate = website.PostDate;
+        target.Content = website.Content;
+        target.OwnerSiteId = website.OwnerSiteId;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task DeleteWebsiteAsync(int websiteId, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+        var website = await db.Websites.FirstOrDefaultAsync(existing => existing.Id == websiteId, cancellationToken);
+        if (website is null)
+            return;
+        db.Websites.Remove(website);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<bool> WebsiteUrlExistsAsync(
+        string url,
+        int? exceptId = null,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+        return await db.Websites.AsNoTracking().AnyAsync(website =>
+            website.Url == url && (!exceptId.HasValue || website.Id != exceptId.Value), cancellationToken);
+    }
+
+    public async Task<bool> AddWebsiteAttachmentAsync(
+        WebsiteAttachment attachment,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+        var exists = await db.WebsiteAttachments.AnyAsync(existing =>
+            existing.WebsiteId == attachment.WebsiteId &&
+            existing.LinkType == attachment.LinkType &&
+            existing.TargetId == attachment.TargetId, cancellationToken);
+        if (exists)
+            return false;
+
+        db.WebsiteAttachments.Add(new WebsiteAttachment
+        {
+            WebsiteId = attachment.WebsiteId,
+            LinkType = attachment.LinkType,
+            TargetId = attachment.TargetId,
+            Caption = attachment.Caption,
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task RemoveWebsiteAttachmentAsync(int attachmentId, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+        var attachment = await db.WebsiteAttachments.FirstOrDefaultAsync(existing => existing.Id == attachmentId, cancellationToken);
+        if (attachment is null)
+            return;
+        db.WebsiteAttachments.Remove(attachment);
         await db.SaveChangesAsync(cancellationToken);
     }
 

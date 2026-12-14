@@ -17,6 +17,8 @@ public class GenealogyDbContext : DbContext
     public DbSet<MediaItem> MediaItems => Set<MediaItem>();
     public DbSet<MediaAttachment> MediaAttachments => Set<MediaAttachment>();
     public DbSet<MediaTag> MediaTags => Set<MediaTag>();
+    public DbSet<Website> Websites => Set<Website>();
+    public DbSet<WebsiteAttachment> WebsiteAttachments => Set<WebsiteAttachment>();
     public DbSet<ArchiveInfo> ArchiveInfo => Set<ArchiveInfo>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -107,6 +109,27 @@ public class GenealogyDbContext : DbContext
         {
             entity.Property(a => a.LinkType).HasConversion<int>();
             entity.HasIndex(a => new { a.MediaItemId, a.LinkType, a.TargetId }).IsUnique();
+        });
+
+        modelBuilder.Entity<Website>(entity =>
+        {
+            entity.Property(website => website.Url).HasMaxLength(2048);
+            entity.Property(website => website.Name).HasMaxLength(300);
+            entity.Property(website => website.PostDate).HasMaxLength(100);
+            entity.HasOne(website => website.OwnerSite)
+                .WithMany(website => website.SubPages)
+                .HasForeignKey(website => website.OwnerSiteId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasMany(website => website.Attachments)
+                .WithOne(attachment => attachment.Website)
+                .HasForeignKey(attachment => attachment.WebsiteId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<WebsiteAttachment>(entity =>
+        {
+            entity.Property(attachment => attachment.LinkType).HasConversion<int>();
+            entity.HasIndex(attachment => new { attachment.WebsiteId, attachment.LinkType, attachment.TargetId }).IsUnique();
         });
 
         modelBuilder.Entity<MediaTag>(entity =>

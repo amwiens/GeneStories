@@ -7,13 +7,16 @@
     <Grid Background="{DynamicResource GsAppBackgroundBrush}" RowDefinitions="Auto,*">
 
         <Border Grid.Row="0" Padding="34,28,34,18">
-            <Grid ColumnDefinitions="*,Auto">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
                 <StackPanel Spacing="7">
                     <TextBlock Classes="eyebrow" Text="LIBRARY" />
-                    <TextBlock Classes="h1" Text="Photographs, letters &amp; keepsakes" />
-                    <TextBlock Classes="body" Text="Bring the archive to life with the images, documents and recordings that belong to the story." />
+                    <TextBlock Classes="h1" Text="Stories, keepsakes &amp; websites" />
+                    <TextBlock Classes="body" Text="Bring the archive to life with media, websites and pages linked to the story." />
                 </StackPanel>
-                <Button Grid.Column="1" Classes="primary" Command="{Binding AddMediaCommand}" VerticalAlignment="Center">
+                <Button Grid.Column="1" Classes="secondary" Command="{Binding AddWebsiteCommand}" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="icon small" Data="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/><TextBlock Text="Add website" FontWeight="SemiBold"/></StackPanel>
+                </Button>
+                <Button Grid.Column="2" Classes="primary" Command="{Binding AddMediaCommand}" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Path Classes="icon small" Stroke="{DynamicResource GsAccentTextBrush}" Data="M5 12h14 M12 5v14" />
                         <TextBlock Text="Add items" FontWeight="SemiBold" />
@@ -22,7 +25,7 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Row="1" ColumnDefinitions="*" Margin="34,0,34,34">
+        <Grid Grid.Row="1" ColumnDefinitions="*,320" ColumnSpacing="16" Margin="34,0,34,34">
 
             <!-- Gallery -->
             <Border Classes="card" Padding="0" ClipToBounds="True">
@@ -143,6 +146,38 @@
                             </StackPanel>
                         </Border>
                     </Grid>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Classes="card" Padding="0" ClipToBounds="True">
+                <Grid RowDefinitions="Auto,*">
+                    <StackPanel Grid.Row="0" Margin="18,16,18,12" Spacing="4">
+                        <TextBlock Classes="section-label" Text="WEBSITES" />
+                        <TextBlock Classes="caption" Text="Main sites and their pages" />
+                    </StackPanel>
+                    <ScrollViewer Grid.Row="1" Padding="12,0,12,12">
+                        <StackPanel Spacing="0">
+                            <ItemsControl ItemsSource="{Binding WebsiteCards}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:WebsiteCardViewModel">
+                                        <Button Classes="media-card" Command="{Binding OpenCommand}" HorizontalContentAlignment="Stretch" Margin="0,0,0,10" Padding="12">
+                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                                <Border Classes="icon-tile accent" Width="38" Height="38" CornerRadius="11" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                    <Path Classes="icon accent" Data="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                                                </Border>
+                                                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Url}" Foreground="{DynamicResource GsTextPrimaryBrush}" />
+                                                    <TextBlock Text="{Binding Url}" Classes="caption" FontSize="10" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding SubPageSummary}" Classes="caption" FontSize="10" IsVisible="{Binding IsMainWebsite}" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Classes="caption" Text="No websites saved yet. Add one to keep useful links and page notes with your archive." TextWrapping="Wrap" IsVisible="{Binding !HasWebsites}" />
+                        </StackPanel>
+                    </ScrollViewer>
                 </Grid>
             </Border>
 

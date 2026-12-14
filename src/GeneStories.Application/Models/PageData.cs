@@ -46,4 +46,5 @@ public sealed record LibraryData(
     IReadOnlyList<Person> People,
     IReadOnlyList<Family> Families,
     IReadOnlyList<Place> Places,
-    IReadOnlyList<MediaItem> Media);
+    IReadOnlyList<MediaItem> Media,
+    IReadOnlyList<Website> Websites);

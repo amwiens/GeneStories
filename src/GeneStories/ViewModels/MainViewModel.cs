@@ -58,6 +58,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         MediaDetailPage = new MediaDetailViewModel(LibraryPage, () => CurrentPage = LibraryPage);
         LibraryPage.DetailsRequested += () => CurrentPage = MediaDetailPage;
         LibraryPage.DetailsClosed += () => CurrentPage = LibraryPage;
+        WebsiteDetailPage = new WebsiteDetailViewModel(LibraryPage, () => LibraryPage.CloseWebsiteDetails());
+        WebsiteSubPageDetailPage = new WebsiteSubPageDetailViewModel(LibraryPage);
+        LibraryPage.WebsiteDetailsRequested += isSubPage =>
+            CurrentPage = isSubPage ? WebsiteSubPageDetailPage : WebsiteDetailPage;
+        LibraryPage.WebsiteDetailsClosed += () => CurrentPage = LibraryPage;
 
         Dashboard = new DashboardViewModel(
             archive,
@@ -107,6 +112,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public PlaceDetailViewModel PlaceDetailPage { get; }
     public LibraryViewModel LibraryPage { get; }
     public MediaDetailViewModel MediaDetailPage { get; }
+    public WebsiteDetailViewModel WebsiteDetailPage { get; }
+    public WebsiteSubPageDetailViewModel WebsiteSubPageDetailPage { get; }
     public SettingsViewModel SettingsPage { get; }
     public ObservableCollection<NavigationItem> NavigationItems { get; }
     public ObservableCollection<RecentArchiveItemViewModel> RecentArchives { get; } = new();
