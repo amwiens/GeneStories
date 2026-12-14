@@ -368,9 +368,9 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
             await _dialogs.ShowErrorAsync("Website name is required", "Enter a name or look it up from the page title.");
             return;
         }
-        if (name.Length > 300 || url.Length > 2048)
+        if (name.Length > 300 || url.Length > 2048 || editor.PostDate.Length > 100)
         {
-            await _dialogs.ShowErrorAsync("Website details are too long", "The name must be 300 characters or fewer and the URL must be 2048 characters or fewer.");
+            await _dialogs.ShowErrorAsync("Website details are too long", "The name must be 300 characters or fewer, the URL 2048 characters or fewer, and the post date 100 characters or fewer.");
             return;
         }
         if (!Uri.TryCreate(url, UriKind.Absolute, out var parsed) ||
@@ -390,6 +390,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
 
             editor.Website.Url = url;
             editor.Website.Name = name;
+            editor.Website.PostDate = string.IsNullOrWhiteSpace(editor.PostDate) ? null : editor.PostDate.Trim();
             editor.Website.Content = string.IsNullOrWhiteSpace(editor.Content) ? null : editor.Content.Trim();
             var id = editor.IsNew
                 ? await _repository.AddWebsiteAsync(editor.Website)

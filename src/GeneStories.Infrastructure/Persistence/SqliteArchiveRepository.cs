@@ -411,6 +411,7 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         {
             Url = website.Url,
             Name = website.Name,
+            PostDate = website.PostDate,
             Content = website.Content,
             OwnerSiteId = website.OwnerSiteId,
         };
@@ -425,6 +426,7 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         var target = await db.Websites.FirstAsync(existing => existing.Id == website.Id, cancellationToken);
         target.Url = website.Url;
         target.Name = website.Name;
+        target.PostDate = website.PostDate;
         target.Content = website.Content;
         target.OwnerSiteId = website.OwnerSiteId;
         await db.SaveChangesAsync(cancellationToken);

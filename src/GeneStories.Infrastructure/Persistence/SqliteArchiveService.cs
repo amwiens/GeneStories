@@ -230,6 +230,7 @@ CREATE TABLE IF NOT EXISTS ""Websites"" (
     ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_Websites"" PRIMARY KEY AUTOINCREMENT,
     ""Url"" TEXT NOT NULL,
     ""Name"" TEXT NOT NULL DEFAULT '',
+    ""PostDate"" TEXT NULL,
     ""Content"" TEXT NULL,
     ""OwnerSiteId"" INTEGER NULL,
     CONSTRAINT ""FK_Websites_Websites_OwnerSiteId"" FOREIGN KEY (""OwnerSiteId"") REFERENCES ""Websites"" (""Id"") ON DELETE SET NULL
@@ -260,6 +261,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS ""IX_WebsiteAttachments_WebsiteId_LinkType_Tar
         {
             await using var alterCommand = connection.CreateCommand();
             alterCommand.CommandText = "ALTER TABLE \"Websites\" ADD COLUMN \"Name\" TEXT NOT NULL DEFAULT '';";
+            await alterCommand.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        if (!columns.Contains("PostDate"))
+        {
+            await using var alterCommand = connection.CreateCommand();
+            alterCommand.CommandText = "ALTER TABLE \"Websites\" ADD COLUMN \"PostDate\" TEXT NULL;";
             await alterCommand.ExecuteNonQueryAsync(cancellationToken);
         }
 

@@ -70,6 +70,7 @@ public sealed partial class WebsiteEditorViewModel : ObservableObject
         SelectedPlace = PlaceOption.None;
         Url = website.Url;
         Name = website.Name;
+        PostDate = website.PostDate ?? string.Empty;
         Content = website.Content ?? string.Empty;
     }
 
@@ -98,6 +99,9 @@ public sealed partial class WebsiteEditorViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanSave))]
     [NotifyPropertyChangedFor(nameof(DisplayName))]
     public partial string Name { get; set; }
+
+    [ObservableProperty]
+    public partial string PostDate { get; set; }
 
     [ObservableProperty]
     public partial string Content { get; set; }

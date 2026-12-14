@@ -115,6 +115,7 @@ public class GenealogyDbContext : DbContext
         {
             entity.Property(website => website.Url).HasMaxLength(2048);
             entity.Property(website => website.Name).HasMaxLength(300);
+            entity.Property(website => website.PostDate).HasMaxLength(100);
             entity.HasOne(website => website.OwnerSite)
                 .WithMany(website => website.SubPages)
                 .HasForeignKey(website => website.OwnerSiteId)

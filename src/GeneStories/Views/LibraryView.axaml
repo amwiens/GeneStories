@@ -156,17 +156,22 @@
                         <TextBlock Classes="caption" Text="Main sites and their pages" />
                     </StackPanel>
                     <ScrollViewer Grid.Row="1" Padding="12,0,12,12">
-                        <StackPanel Spacing="8">
+                        <StackPanel Spacing="0">
                             <ItemsControl ItemsSource="{Binding WebsiteCards}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:WebsiteCardViewModel">
-                                        <Button Classes="secondary" Command="{Binding OpenCommand}" HorizontalContentAlignment="Stretch" Padding="12">
-                                            <StackPanel Spacing="5">
-                                                <TextBlock Text="{Binding DisplayName}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Url}" />
-                                                <TextBlock Text="{Binding Url}" Classes="caption" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding ContentSummary}" Classes="caption" MaxLines="2" TextWrapping="Wrap" />
-                                                <TextBlock Text="{Binding SubPageSummary}" Classes="caption" FontSize="10" IsVisible="{Binding IsMainWebsite}" />
-                                            </StackPanel>
+                                        <Button Classes="media-card" Command="{Binding OpenCommand}" HorizontalContentAlignment="Stretch" Margin="0,0,0,10" Padding="12">
+                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                                <Border Classes="icon-tile accent" Width="38" Height="38" CornerRadius="11" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                    <Path Classes="icon accent" Data="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                                                </Border>
+                                                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Url}" Foreground="{DynamicResource GsTextPrimaryBrush}" />
+                                                    <TextBlock Text="{Binding Url}" Classes="caption" FontSize="10" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding ContentSummary}" Classes="caption" FontSize="10" MaxLines="2" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding SubPageSummary}" Classes="caption" FontSize="10" IsVisible="{Binding IsMainWebsite}" />
+                                                </StackPanel>
+                                            </Grid>
                                         </Button>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
