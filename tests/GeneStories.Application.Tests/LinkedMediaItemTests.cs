@@ -2,12 +2,12 @@ using GeneStories.Application.Models;
 
 namespace GeneStories.Application.Tests;
 
-public class PersonMediaLinkTests
+public class LinkedMediaItemTests
 {
     [Fact]
     public void DisplayLabel_UsesTheAttachmentCaptionWhenPresent()
     {
-        var link = new PersonMediaLink(
+        var link = new LinkedMediaItem(
             MediaItemId: 1,
             Title: "Wedding portrait",
             Caption: "On their wedding day",
@@ -25,7 +25,7 @@ public class PersonMediaLinkTests
     [InlineData("   ")]
     public void DisplayLabel_FallsBackToTheMediaTitleWithoutACaption(string? caption)
     {
-        var link = new PersonMediaLink(
+        var link = new LinkedMediaItem(
             MediaItemId: 1,
             Title: "Wedding portrait",
             Caption: caption,
@@ -40,7 +40,7 @@ public class PersonMediaLinkTests
     [Fact]
     public void DateLabel_TrimsTheMediaDate()
     {
-        var link = new PersonMediaLink(
+        var link = new LinkedMediaItem(
             MediaItemId: 1,
             Title: "Wedding portrait",
             Caption: null,
@@ -56,7 +56,7 @@ public class PersonMediaLinkTests
     [Fact]
     public void HasDateText_IsFalseWithoutADate()
     {
-        var link = new PersonMediaLink(
+        var link = new LinkedMediaItem(
             MediaItemId: 1,
             Title: "Wedding portrait",
             Caption: null,
@@ -72,7 +72,7 @@ public class PersonMediaLinkTests
     [Fact]
     public void HasThumbnail_RequiresBytes()
     {
-        var link = new PersonMediaLink(
+        var link = new LinkedMediaItem(
             MediaItemId: 1,
             Title: "Wedding portrait",
             Caption: null,

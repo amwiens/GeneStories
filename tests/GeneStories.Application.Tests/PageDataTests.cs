@@ -11,7 +11,7 @@ public class PageDataTests
         var person = new Person { GivenName = "Ada", Surname = "Lovelace" };
         var place = new Place { Name = "London" };
         var thumbnails = new Dictionary<int, byte[]> { [42] = [1, 2, 3] };
-        var media = new PersonMediaLink(
+        var media = new LinkedMediaItem(
             MediaItemId: 7,
             Title: "Wedding portrait",
             Caption: "On their wedding day",
@@ -19,7 +19,7 @@ public class PageDataTests
             TypeLabel: "Photograph",
             FileName: "wedding.jpg",
             Thumbnail: [4, 5, 6]);
-        var mediaLinks = new Dictionary<int, IReadOnlyList<PersonMediaLink>>
+        var mediaLinks = new Dictionary<int, IReadOnlyList<LinkedMediaItem>>
         {
             [42] = [media],
         };
@@ -29,6 +29,43 @@ public class PageDataTests
         Assert.Same(person, Assert.Single(page.People));
         Assert.Same(place, Assert.Single(page.Places));
         Assert.Equal([1, 2, 3], page.PrimaryThumbnails[42]);
+        Assert.Same(media, Assert.Single(page.MediaLinks[42]));
+    }
+
+    [Fact]
+    public void FamiliesPageData_KeepsRecordsThumbnailsAndMediaLinks()
+    {
+        var family = new Family { MarriageDate = "1902" };
+        var person = new Person { GivenName = "Ada", Surname = "Lovelace" };
+        var place = new Place { Name = "London" };
+        var familyThumbnails = new Dictionary<int, byte[]> { [42] = [1, 2, 3] };
+        var personThumbnails = new Dictionary<int, byte[]> { [7] = [4, 5, 6] };
+        var media = new LinkedMediaItem(
+            MediaItemId: 9,
+            Title: "Wedding portrait",
+            Caption: "On their wedding day",
+            DateText: "12 Jun 1902",
+            TypeLabel: "Photograph",
+            FileName: "wedding.jpg",
+            Thumbnail: [7, 8, 9]);
+        var mediaLinks = new Dictionary<int, IReadOnlyList<LinkedMediaItem>>
+        {
+            [42] = [media],
+        };
+
+        var page = new FamiliesPageData(
+            [family],
+            [person],
+            [place],
+            familyThumbnails,
+            personThumbnails,
+            mediaLinks);
+
+        Assert.Same(family, Assert.Single(page.Families));
+        Assert.Same(person, Assert.Single(page.People));
+        Assert.Same(place, Assert.Single(page.Places));
+        Assert.Equal([1, 2, 3], page.FamilyThumbnails[42]);
+        Assert.Equal([4, 5, 6], page.PersonThumbnails[7]);
         Assert.Same(media, Assert.Single(page.MediaLinks[42]));
     }
 

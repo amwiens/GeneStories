@@ -230,6 +230,59 @@ public class SqliteArchiveRepositoryTests
     }
 
     [Fact]
+    public async Task GetFamiliesPageAsync_ReturnsLinkedMediaWithCaptionAndDate()
+    {
+        await using var archive = await TestArchive.CreateAsync();
+
+        var familyId = await archive.Repository.SaveFamilyAsync(
+            new Family { MarriageDate = "1902" },
+            Array.Empty<FamilyChildLink>());
+        var firstMediaId = await archive.Repository.AddMediaAsync(new MediaItem
+        {
+            Title = "Wedding portrait",
+            FilePath = "photos/wedding.jpg",
+            Type = MediaType.Image,
+            DateText = "12 Jun 1902",
+            Thumbnail = [1, 2, 3],
+            AddedUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+        });
+        var secondMediaId = await archive.Repository.AddMediaAsync(new MediaItem
+        {
+            Title = "Birth certificate",
+            FilePath = "photos/birth.png",
+            Type = MediaType.Document,
+            DateText = "14 Feb 1878",
+            AddedUtc = new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc),
+        });
+
+        await archive.Repository.AddAttachmentAsync(new MediaAttachment
+        {
+            MediaItemId = firstMediaId,
+            LinkType = MediaLinkType.Family,
+            TargetId = familyId,
+            Caption = "On their wedding day",
+        });
+        await archive.Repository.AddAttachmentAsync(new MediaAttachment
+        {
+            MediaItemId = secondMediaId,
+            LinkType = MediaLinkType.Family,
+            TargetId = familyId,
+        });
+
+        var page = await archive.Repository.GetFamiliesPageAsync();
+        var media = page.MediaLinks[familyId];
+
+        Assert.Equal(2, media.Count);
+        Assert.Equal(firstMediaId, media[0].MediaItemId);
+        Assert.Equal("On their wedding day", media[0].DisplayLabel);
+        Assert.Equal("12 Jun 1902", media[0].DateLabel);
+        Assert.Equal([1, 2, 3], media[0].Thumbnail);
+        Assert.Equal(secondMediaId, media[1].MediaItemId);
+        Assert.Equal("Birth certificate", media[1].DisplayLabel);
+        Assert.Equal("14 Feb 1878", media[1].DateLabel);
+    }
+
+    [Fact]
     public async Task AddAttachmentAsync_ReportsDuplicateLinks()
     {
         await using var archive = await TestArchive.CreateAsync();

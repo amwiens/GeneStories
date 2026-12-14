@@ -243,7 +243,7 @@
                                             </ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="appModels:PersonMediaLink">
+                                            <DataTemplate x:DataType="appModels:LinkedMediaItem">
                                                 <Border Classes="inset" Padding="10">
                                                     <Grid ColumnDefinitions="52,*" ColumnSpacing="12">
                                                         <Border Width="52"

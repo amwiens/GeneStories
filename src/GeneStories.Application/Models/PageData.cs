@@ -21,7 +21,7 @@ public sealed record PeoplePageData(
     IReadOnlyList<Person> People,
     IReadOnlyList<Place> Places,
     IReadOnlyDictionary<int, byte[]> PrimaryThumbnails,
-    IReadOnlyDictionary<int, IReadOnlyList<PersonMediaLink>> MediaLinks);
+    IReadOnlyDictionary<int, IReadOnlyList<LinkedMediaItem>> MediaLinks);
 
 /// <summary>
 /// Everything the families page needs for a single render.
@@ -31,7 +31,8 @@ public sealed record FamiliesPageData(
     IReadOnlyList<Person> People,
     IReadOnlyList<Place> Places,
     IReadOnlyDictionary<int, byte[]> FamilyThumbnails,
-    IReadOnlyDictionary<int, byte[]> PersonThumbnails);
+    IReadOnlyDictionary<int, byte[]> PersonThumbnails,
+    IReadOnlyDictionary<int, IReadOnlyList<LinkedMediaItem>> MediaLinks);
 
 /// <summary>
 /// Everything the places page needs for a single render.

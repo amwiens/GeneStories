@@ -1,9 +1,9 @@
 namespace GeneStories.Application.Models;
 
 /// <summary>
-/// A media item linked to a person, prepared for the people page.
+/// A media item linked to a record, prepared for a detail page.
 /// </summary>
-public sealed record PersonMediaLink(
+public sealed record LinkedMediaItem(
     int MediaItemId,
     string Title,
     string? Caption,

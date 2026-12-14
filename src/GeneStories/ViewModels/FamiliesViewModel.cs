@@ -23,6 +23,7 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
 
     private List<Family> _allFamilies = new();
     private Dictionary<int, byte[]> _primaryThumbnails = new();
+    private Dictionary<int, IReadOnlyList<LinkedMediaItem>> _mediaLinks = new();
     private List<Person> _people = new();
     private List<Place> _places = new();
 
@@ -43,6 +44,8 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
     }
 
     public ObservableCollection<Family> Families { get; } = new();
+
+    public ObservableCollection<LinkedMediaItem> FamilyMedia { get; } = new();
 
     [ObservableProperty]
     public partial string SearchText { get; set; } = string.Empty;
@@ -66,6 +69,12 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
     [ObservableProperty]
     public partial bool HasResults { get; set; }
 
+    [ObservableProperty]
+    public partial bool HasFamilyMedia { get; set; }
+
+    [ObservableProperty]
+    public partial string FamilyMediaSummary { get; set; } = "No linked media";
+
     public bool HasSelection => SelectedFamily is not null;
 
     public async Task LoadAsync()
@@ -82,6 +91,7 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
             _people = data.People.ToList();
             _allFamilies = data.Families.ToList();
             _primaryThumbnails = new Dictionary<int, byte[]>(data.FamilyThumbnails);
+            _mediaLinks = new Dictionary<int, IReadOnlyList<LinkedMediaItem>>(data.MediaLinks);
             var partnerThumbnails = data.PersonThumbnails;
 
             foreach (var family in _allFamilies)
@@ -124,6 +134,8 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
                 SelectedFamily = Families.FirstOrDefault(f => f.Id == id) ?? Families.FirstOrDefault();
             else if (SelectedFamily is null && Families.Count > 0)
                 SelectedFamily = Families[0];
+
+            RefreshFamilyMedia();
         }
         finally
         {
@@ -168,6 +180,27 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
             EmptyTitle = "No matches";
             EmptyMessage = $"No family matches \"{query}\". Try another name or clear the search.";
         }
+    }
+
+    partial void OnSelectedFamilyChanged(Family? value) => RefreshFamilyMedia();
+
+    private void RefreshFamilyMedia()
+    {
+        var links = SelectedFamily is { } family && _mediaLinks.TryGetValue(family.Id, out var media)
+            ? media
+            : Array.Empty<LinkedMediaItem>();
+
+        FamilyMedia.Clear();
+        foreach (var link in links)
+            FamilyMedia.Add(link);
+
+        HasFamilyMedia = FamilyMedia.Count > 0;
+        FamilyMediaSummary = FamilyMedia.Count switch
+        {
+            0 => "No linked media",
+            1 => "1 item",
+            _ => $"{FamilyMedia.Count} items",
+        };
     }
 
     [RelayCommand]

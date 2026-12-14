@@ -102,7 +102,7 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             .ToListAsync(cancellationToken);
 
         var thumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Person, cancellationToken);
-        var mediaLinks = await GetPersonMediaLinksAsync(db, cancellationToken);
+        var mediaLinks = await GetMediaLinksAsync(db, MediaLinkType.Person, cancellationToken);
 
         return new PeoplePageData(people, places, thumbnails, mediaLinks);
     }
@@ -131,8 +131,9 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
 
         var familyThumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Family, cancellationToken);
         var personThumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Person, cancellationToken);
+        var mediaLinks = await GetMediaLinksAsync(db, MediaLinkType.Family, cancellationToken);
 
-        return new FamiliesPageData(families, people, places, familyThumbnails, personThumbnails);
+        return new FamiliesPageData(families, people, places, familyThumbnails, personThumbnails, mediaLinks);
     }
 
     public async Task<PlacesPageData> GetPlacesPageAsync(CancellationToken cancellationToken = default)
@@ -237,13 +238,14 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             .ToDictionary(group => group.Key, group => group.First().MediaItem!.Thumbnail!);
     }
 
-    private static async Task<IReadOnlyDictionary<int, IReadOnlyList<PersonMediaLink>>> GetPersonMediaLinksAsync(
+    private static async Task<IReadOnlyDictionary<int, IReadOnlyList<LinkedMediaItem>>> GetMediaLinksAsync(
         GenealogyDbContext db,
+        MediaLinkType linkType,
         CancellationToken cancellationToken)
     {
         var links = await db.MediaAttachments.AsNoTracking()
             .Include(link => link.MediaItem)
-            .Where(link => link.LinkType == MediaLinkType.Person)
+            .Where(link => link.LinkType == linkType)
             .ToListAsync(cancellationToken);
 
         return links
@@ -252,8 +254,8 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             .GroupBy(link => link.TargetId)
             .ToDictionary(
                 group => group.Key,
-                group => (IReadOnlyList<PersonMediaLink>)group
-                    .Select(link => new PersonMediaLink(
+                group => (IReadOnlyList<LinkedMediaItem>)group
+                    .Select(link => new LinkedMediaItem(
                         link.MediaItemId,
                         link.MediaItem!.Title,
                         link.Caption,
