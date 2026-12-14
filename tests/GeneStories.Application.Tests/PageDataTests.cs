@@ -11,12 +11,25 @@ public class PageDataTests
         var person = new Person { GivenName = "Ada", Surname = "Lovelace" };
         var place = new Place { Name = "London" };
         var thumbnails = new Dictionary<int, byte[]> { [42] = [1, 2, 3] };
+        var media = new PersonMediaLink(
+            MediaItemId: 7,
+            Title: "Wedding portrait",
+            Caption: "On their wedding day",
+            DateText: "12 Jun 1902",
+            TypeLabel: "Photograph",
+            FileName: "wedding.jpg",
+            Thumbnail: [4, 5, 6]);
+        var mediaLinks = new Dictionary<int, IReadOnlyList<PersonMediaLink>>
+        {
+            [42] = [media],
+        };
 
-        var page = new PeoplePageData([person], [place], thumbnails);
+        var page = new PeoplePageData([person], [place], thumbnails, mediaLinks);
 
         Assert.Same(person, Assert.Single(page.People));
         Assert.Same(place, Assert.Single(page.Places));
         Assert.Equal([1, 2, 3], page.PrimaryThumbnails[42]);
+        Assert.Same(media, Assert.Single(page.MediaLinks[42]));
     }
 
     [Fact]

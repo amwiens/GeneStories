@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GeneStories.Application.Abstractions;
+using GeneStories.Application.Models;
 using GeneStories.Domain;
 using GeneStories.Services;
 
@@ -22,6 +23,7 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
     private List<Person> _allPeople = new();
     private List<Place> _places = new();
     private Dictionary<int, byte[]> _primaryThumbnails = new();
+    private Dictionary<int, IReadOnlyList<PersonMediaLink>> _mediaLinks = new();
 
     public PeopleViewModel(
         IArchiveService archive,
@@ -38,6 +40,8 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
     }
 
     public ObservableCollection<Person> People { get; } = new();
+
+    public ObservableCollection<PersonMediaLink> PersonMedia { get; } = new();
 
     [ObservableProperty]
     public partial string SearchText { get; set; } = string.Empty;
@@ -61,6 +65,12 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
     [ObservableProperty]
     public partial bool HasResults { get; set; }
 
+    [ObservableProperty]
+    public partial bool HasPersonMedia { get; set; }
+
+    [ObservableProperty]
+    public partial string PersonMediaSummary { get; set; } = "No linked media";
+
     public bool HasSelection => SelectedPerson is not null;
 
     public async Task LoadAsync()
@@ -76,6 +86,7 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
             _places = data.Places.ToList();
             _allPeople = data.People.ToList();
             _primaryThumbnails = new Dictionary<int, byte[]>(data.PrimaryThumbnails);
+            _mediaLinks = new Dictionary<int, IReadOnlyList<PersonMediaLink>>(data.MediaLinks);
 
             foreach (var person in _allPeople)
             {
@@ -90,6 +101,8 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
                 SelectedPerson = People.FirstOrDefault(p => p.Id == id) ?? People.FirstOrDefault();
             else if (SelectedPerson is null && People.Count > 0)
                 SelectedPerson = People[0];
+
+            RefreshPersonMedia();
         }
         finally
         {
@@ -153,6 +166,27 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
             EmptyTitle = "No matches";
             EmptyMessage = $"Nobody in the archive matches \"{query}\". Try another spelling or clear the search.";
         }
+    }
+
+    partial void OnSelectedPersonChanged(Person? value) => RefreshPersonMedia();
+
+    private void RefreshPersonMedia()
+    {
+        var links = SelectedPerson is { } person && _mediaLinks.TryGetValue(person.Id, out var media)
+            ? media
+            : Array.Empty<PersonMediaLink>();
+
+        PersonMedia.Clear();
+        foreach (var link in links)
+            PersonMedia.Add(link);
+
+        HasPersonMedia = PersonMedia.Count > 0;
+        PersonMediaSummary = PersonMedia.Count switch
+        {
+            0 => "No linked media",
+            1 => "1 item",
+            _ => $"{PersonMedia.Count} items",
+        };
     }
 
     [RelayCommand]

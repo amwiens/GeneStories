@@ -102,8 +102,9 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             .ToListAsync(cancellationToken);
 
         var thumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Person, cancellationToken);
+        var mediaLinks = await GetPersonMediaLinksAsync(db, cancellationToken);
 
-        return new PeoplePageData(people, places, thumbnails);
+        return new PeoplePageData(people, places, thumbnails, mediaLinks);
     }
 
     public async Task<FamiliesPageData> GetFamiliesPageAsync(CancellationToken cancellationToken = default)
@@ -234,6 +235,33 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             .Where(link => link.MediaItem?.Type == MediaType.Image && link.MediaItem.Thumbnail is not null)
             .GroupBy(link => link.TargetId)
             .ToDictionary(group => group.Key, group => group.First().MediaItem!.Thumbnail!);
+    }
+
+    private static async Task<IReadOnlyDictionary<int, IReadOnlyList<PersonMediaLink>>> GetPersonMediaLinksAsync(
+        GenealogyDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var links = await db.MediaAttachments.AsNoTracking()
+            .Include(link => link.MediaItem)
+            .Where(link => link.LinkType == MediaLinkType.Person)
+            .ToListAsync(cancellationToken);
+
+        return links
+            .Where(link => link.MediaItem is not null)
+            .OrderBy(link => link.MediaItem!.AddedUtc)
+            .GroupBy(link => link.TargetId)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<PersonMediaLink>)group
+                    .Select(link => new PersonMediaLink(
+                        link.MediaItemId,
+                        link.MediaItem!.Title,
+                        link.Caption,
+                        link.MediaItem.DateText,
+                        link.MediaItem.TypeLabel,
+                        link.MediaItem.FileName,
+                        link.MediaItem.Thumbnail))
+                    .ToList());
     }
 
     public async Task<int> SavePersonAsync(Person person, CancellationToken cancellationToken = default)

@@ -20,7 +20,8 @@ public sealed record DashboardData(
 public sealed record PeoplePageData(
     IReadOnlyList<Person> People,
     IReadOnlyList<Place> Places,
-    IReadOnlyDictionary<int, byte[]> PrimaryThumbnails);
+    IReadOnlyDictionary<int, byte[]> PrimaryThumbnails,
+    IReadOnlyDictionary<int, IReadOnlyList<PersonMediaLink>> MediaLinks);
 
 /// <summary>
 /// Everything the families page needs for a single render.
