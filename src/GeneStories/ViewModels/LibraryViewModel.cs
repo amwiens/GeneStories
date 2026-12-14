@@ -4,10 +4,6 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Net;
-using System.Net.Http;
-using System.Text;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -20,21 +16,10 @@ namespace GeneStories.ViewModels;
 
 public partial class LibraryViewModel : ViewModelBase, IArchivePage
 {
-    private static readonly HttpClient WebsiteHttpClient = CreateWebsiteHttpClient();
-    private const int MaximumWebsiteTitleResponseCharacters = 512 * 1024;
-
-    private static HttpClient CreateWebsiteHttpClient()
-    {
-        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd(
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
-        client.DefaultRequestHeaders.Accept.ParseAdd("text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
-        return client;
-    }
-
     private readonly IArchiveService _archive;
     private readonly IArchiveRepository _repository;
     private readonly IThumbnailService _thumbnails;
+    private readonly IWebsiteMetadataService _websiteMetadata;
     private readonly DialogService _dialogs;
     private readonly ToastService _toasts;
     private readonly ArchiveEvents _events;
@@ -53,6 +38,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         IArchiveService archive,
         IArchiveRepository repository,
         IThumbnailService thumbnails,
+        IWebsiteMetadataService websiteMetadata,
         DialogService dialogs,
         ToastService toasts,
         ArchiveEvents events)
@@ -60,6 +46,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         _archive = archive;
         _repository = repository;
         _thumbnails = thumbnails;
+        _websiteMetadata = websiteMetadata;
         _dialogs = dialogs;
         _toasts = toasts;
         _events = events;
@@ -324,48 +311,13 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
 
         try
         {
-            WebsiteEditor.Name = await LookupWebsiteNameFromTitleAsync(uri);
+            WebsiteEditor.Name = await _websiteMetadata.GetTitleAsync(uri);
             _toasts.Success("Website title found", WebsiteEditor.Name);
         }
         catch (Exception ex)
         {
             await _dialogs.ShowErrorAsync("Could not look up website title", ex.Message);
         }
-    }
-
-    private static async Task<string> LookupWebsiteNameFromTitleAsync(Uri uri)
-    {
-        using var response = await WebsiteHttpClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead);
-        if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
-        {
-            throw new InvalidOperationException(
-                "This website refused the title lookup request (403 Forbidden). Enter the website name manually; some sites block automated requests even when opened in a browser.");
-        }
-        response.EnsureSuccessStatusCode();
-
-        await using var stream = await response.Content.ReadAsStreamAsync();
-        using var reader = new StreamReader(stream);
-        var html = new StringBuilder();
-        var buffer = new char[8192];
-        while (html.Length < MaximumWebsiteTitleResponseCharacters)
-        {
-            var count = await reader.ReadAsync(buffer, 0, Math.Min(buffer.Length, MaximumWebsiteTitleResponseCharacters - html.Length));
-            if (count == 0)
-                break;
-            html.Append(buffer, 0, count);
-        }
-
-        var titleMatch = Regex.Match(html.ToString(), @"<title\b[^>]*>(?<title>.*?)</title\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline);
-        if (!titleMatch.Success)
-            throw new InvalidOperationException("The page did not include a title within the first 512 KB of content.");
-
-        var title = Regex.Replace(titleMatch.Groups["title"].Value, "<[^>]+>", string.Empty);
-        title = Regex.Replace(WebUtility.HtmlDecode(title), @"\s+", " ").Trim();
-        if (string.IsNullOrWhiteSpace(title))
-            throw new InvalidOperationException("The page title is empty.");
-        if (title.Length > 300)
-            title = title[..300];
-        return title;
     }
 
     [RelayCommand]
