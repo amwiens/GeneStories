@@ -128,6 +128,11 @@ public sealed class DialogService
         return await dialog.ShowDialog<bool>(Owner);
     }
 
+    public async Task<bool> ShowWebsiteEditorAsync(LibraryViewModel library)
+    {
+        var dialog = new WebsiteEditorDialog { DataContext = library };
+        return await dialog.ShowDialog<bool>(Owner);
+    }
 
     public async Task<bool> ConfirmAsync(
         string title,

@@ -178,6 +178,7 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             .Include(website => website.Attachments)
             .Include(website => website.OwnerSite)
             .Include(website => website.SubPages)
+                .ThenInclude(subPage => subPage.Attachments)
             .OrderBy(website => website.OwnerSiteId)
             .ThenBy(website => website.Url)
             .ToListAsync(cancellationToken);
@@ -199,7 +200,7 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             }
         }
 
-        foreach (var website in websites)
+        foreach (var website in websites.SelectMany(website => website.SubPages.Append(website)))
         {
             foreach (var attachment in website.Attachments)
             {

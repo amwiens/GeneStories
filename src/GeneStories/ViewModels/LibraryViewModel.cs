@@ -73,7 +73,6 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
     public event Action? DetailsRequested;
     public event Action? DetailsClosed;
     public event Action<bool>? WebsiteDetailsRequested;
-    public event Action? WebsiteAttachmentsRequested;
     public event Action? WebsiteDetailsClosed;
     public ObservableCollection<TagFilterOption> TagFilterOptions { get; } = new() { TagFilterOption.All };
 
@@ -234,22 +233,44 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
     }
 
     [RelayCommand]
-    private void AddWebsite()
+    private async Task AddWebsiteAsync()
     {
         OpenWebsiteRecord(new Website());
+        if (await _dialogs.ShowWebsiteEditorAsync(this))
+            await SaveWebsiteAsync();
+        else
+            CloseWebsiteDetails();
     }
 
     [RelayCommand]
-    private void AddSubPage()
+    private async Task AddSubPageAsync()
     {
         if (WebsiteEditor is null || WebsiteEditor.IsNew)
             return;
 
+        var ownerId = WebsiteEditor.Id;
         OpenWebsiteRecord(new Website
         {
-            OwnerSiteId = WebsiteEditor.Id,
+            OwnerSiteId = ownerId,
             OwnerSite = WebsiteEditor.Website,
         });
+
+        if (await _dialogs.ShowWebsiteEditorAsync(this))
+            await SaveWebsiteAsync();
+        else
+            OpenWebsiteById(ownerId);
+    }
+
+    [RelayCommand]
+    private async Task EditWebsiteDetailsAsync()
+    {
+        if (WebsiteEditor is null)
+            return;
+
+        if (await _dialogs.ShowWebsiteEditorAsync(this))
+            await SaveWebsiteAsync();
+        else
+            WebsiteEditor.ResetDetails();
     }
 
     private void OpenWebsiteCard(WebsiteCardViewModel card) => OpenWebsiteRecord(card.Website);
@@ -285,13 +306,6 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
     {
         WebsiteEditor = null;
         WebsiteDetailsClosed?.Invoke();
-    }
-
-    [RelayCommand]
-    private void OpenWebsiteAttachments()
-    {
-        if (WebsiteEditor is not null && !WebsiteEditor.IsNew)
-            WebsiteAttachmentsRequested?.Invoke();
     }
 
     [RelayCommand]
@@ -388,13 +402,18 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
                 return;
             }
 
-            editor.Website.Url = url;
-            editor.Website.Name = name;
-            editor.Website.PostDate = string.IsNullOrWhiteSpace(editor.PostDate) ? null : editor.PostDate.Trim();
-            editor.Website.Content = string.IsNullOrWhiteSpace(editor.Content) ? null : editor.Content.Trim();
+            var website = new Website
+            {
+                Id = editor.Id,
+                Url = url,
+                Name = name,
+                PostDate = string.IsNullOrWhiteSpace(editor.PostDate) ? null : editor.PostDate.Trim(),
+                Content = string.IsNullOrWhiteSpace(editor.Content) ? null : editor.Content.Trim(),
+                OwnerSiteId = editor.Website.OwnerSiteId,
+            };
             var id = editor.IsNew
-                ? await _repository.AddWebsiteAsync(editor.Website)
-                : await SaveExistingWebsiteAsync(editor.Website);
+                ? await _repository.AddWebsiteAsync(website)
+                : await SaveExistingWebsiteAsync(website);
 
             await LoadAsync();
             OpenWebsiteById(id);
@@ -404,6 +423,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         catch (Exception ex)
         {
             await _dialogs.ShowErrorAsync("Could not save website", ex.Message);
+            WebsiteEditor?.ResetDetails();
         }
     }
 
@@ -480,12 +500,14 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
 
         try
         {
+            var id = editor.Id;
             if (!await _repository.AddWebsiteAttachmentAsync(attachment))
             {
-                _toasts.Show("Already linked", "That record is already attached to this website.");
+                await LoadAsync();
+                OpenWebsiteById(id);
+                _toasts.Show("Already linked", "That record is already attached to this page. The links have been refreshed.");
                 return;
             }
-            var id = editor.Id;
             await LoadAsync();
             OpenWebsiteById(id);
             _toasts.Success("Website linked");

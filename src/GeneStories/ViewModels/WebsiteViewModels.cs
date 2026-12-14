@@ -77,10 +77,22 @@ public sealed partial class WebsiteEditorViewModel : ObservableObject
     public Website Website { get; }
     public int Id => Website.Id;
     public bool IsNew => Id == 0;
-    public string DisplayName => string.IsNullOrWhiteSpace(Name) ? Url : Name;
+    public string DisplayName => string.IsNullOrWhiteSpace(Website.Name) ? Website.Url : Website.Name;
+    public string DisplayUrl => Website.Url;
+    public string DisplayPostDate => string.IsNullOrWhiteSpace(Website.PostDate) ? "No post date recorded." : Website.PostDate;
+    public string DisplayContent => string.IsNullOrWhiteSpace(Website.Content) ? "No content recorded." : Website.Content;
+    public bool IsSubPage => Website.OwnerSiteId.HasValue;
     public string OwnerSiteLabel => Website.OwnerSite is null
         ? string.Empty
         : string.IsNullOrWhiteSpace(Website.OwnerSite.Name) ? Website.OwnerSite.Url : Website.OwnerSite.Name;
+
+    public void ResetDetails()
+    {
+        Url = Website.Url;
+        Name = Website.Name;
+        PostDate = Website.PostDate ?? string.Empty;
+        Content = Website.Content ?? string.Empty;
+    }
     public ObservableCollection<WebsiteAttachmentViewModel> Attachments { get; }
     public ObservableCollection<WebsiteCardViewModel> SubPages { get; }
     public Func<WebsiteCardViewModel, Task> OpenSubPage { get; }

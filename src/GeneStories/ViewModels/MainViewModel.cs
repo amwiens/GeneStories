@@ -60,10 +60,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         LibraryPage.DetailsClosed += () => CurrentPage = LibraryPage;
         WebsiteDetailPage = new WebsiteDetailViewModel(LibraryPage, () => LibraryPage.CloseWebsiteDetails());
         WebsiteSubPageDetailPage = new WebsiteSubPageDetailViewModel(LibraryPage);
-        WebsiteAttachmentsPage = new WebsiteAttachmentsViewModel(LibraryPage, ReturnFromWebsiteAttachments);
         LibraryPage.WebsiteDetailsRequested += isSubPage =>
             CurrentPage = isSubPage ? WebsiteSubPageDetailPage : WebsiteDetailPage;
-        LibraryPage.WebsiteAttachmentsRequested += () => CurrentPage = WebsiteAttachmentsPage;
         LibraryPage.WebsiteDetailsClosed += () => CurrentPage = LibraryPage;
 
         Dashboard = new DashboardViewModel(
@@ -116,7 +114,6 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public MediaDetailViewModel MediaDetailPage { get; }
     public WebsiteDetailViewModel WebsiteDetailPage { get; }
     public WebsiteSubPageDetailViewModel WebsiteSubPageDetailPage { get; }
-    public WebsiteAttachmentsViewModel WebsiteAttachmentsPage { get; }
     public SettingsViewModel SettingsPage { get; }
     public ObservableCollection<NavigationItem> NavigationItems { get; }
     public ObservableCollection<RecentArchiveItemViewModel> RecentArchives { get; } = new();
@@ -423,13 +420,6 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     {
         await NavigateToAsync("library");
         LibraryPage.AddMediaCommand.Execute(null);
-    }
-
-    private void ReturnFromWebsiteAttachments()
-    {
-        CurrentPage = LibraryPage.WebsiteEditor?.Website.OwnerSiteId is null
-            ? WebsiteDetailPage
-            : WebsiteSubPageDetailPage;
     }
 
     private async Task RefreshCountsAsync()

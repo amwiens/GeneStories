@@ -40,20 +40,3 @@ public sealed partial class WebsiteSubPageDetailViewModel : ViewModelBase
             Library.CloseWebsiteDetails();
     }
 }
-
-public sealed partial class WebsiteAttachmentsViewModel : ViewModelBase
-{
-    private readonly LibraryViewModel _library;
-    private readonly Action _back;
-
-    public WebsiteAttachmentsViewModel(LibraryViewModel library, Action back)
-    {
-        _library = library;
-        _back = back;
-    }
-
-    public LibraryViewModel Library => _library;
-
-    [RelayCommand]
-    private void GoBack() => _back();
-}

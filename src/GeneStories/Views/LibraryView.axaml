@@ -168,7 +168,6 @@
                                                 <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Url}" Foreground="{DynamicResource GsTextPrimaryBrush}" />
                                                     <TextBlock Text="{Binding Url}" Classes="caption" FontSize="10" TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Text="{Binding ContentSummary}" Classes="caption" FontSize="10" MaxLines="2" TextWrapping="Wrap" />
                                                     <TextBlock Text="{Binding SubPageSummary}" Classes="caption" FontSize="10" IsVisible="{Binding IsMainWebsite}" />
                                                 </StackPanel>
                                             </Grid>
