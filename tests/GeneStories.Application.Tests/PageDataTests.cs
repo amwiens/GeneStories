@@ -1,0 +1,55 @@
+using GeneStories.Application.Models;
+using GeneStories.Domain;
+
+namespace GeneStories.Application.Tests;
+
+public class PageDataTests
+{
+    [Fact]
+    public void PeoplePageData_KeepsPeoplePlacesAndThumbnails()
+    {
+        var person = new Person { GivenName = "Ada", Surname = "Lovelace" };
+        var place = new Place { Name = "London" };
+        var thumbnails = new Dictionary<int, byte[]> { [42] = [1, 2, 3] };
+
+        var page = new PeoplePageData([person], [place], thumbnails);
+
+        Assert.Same(person, Assert.Single(page.People));
+        Assert.Same(place, Assert.Single(page.Places));
+        Assert.Equal([1, 2, 3], page.PrimaryThumbnails[42]);
+    }
+
+    [Fact]
+    public void DashboardData_KeepsCountsAndRecentRecords()
+    {
+        var archive = new ArchiveInfo { Name = "Family" };
+        var person = new Person { GivenName = "Ada" };
+        var stats = new ArchiveStats(1, 0, 0, 0, 0, 0);
+
+        var dashboard = new DashboardData(archive, [person], [], [], stats, 1, 2);
+
+        Assert.Same(archive, dashboard.Archive);
+        Assert.Same(person, Assert.Single(dashboard.RecentPeople));
+        Assert.Equal(1, dashboard.Stats.People);
+        Assert.Equal(1, dashboard.DatedPeople);
+        Assert.Equal(2, dashboard.GenerationCount);
+    }
+
+    [Fact]
+    public void LibraryData_KeepsEveryRecordType()
+    {
+        var person = new Person();
+        var family = new Family();
+        var place = new Place();
+        var media = new MediaItem();
+        var website = new Website();
+
+        var library = new LibraryData([person], [family], [place], [media], [website]);
+
+        Assert.Same(person, Assert.Single(library.People));
+        Assert.Same(family, Assert.Single(library.Families));
+        Assert.Same(place, Assert.Single(library.Places));
+        Assert.Same(media, Assert.Single(library.Media));
+        Assert.Same(website, Assert.Single(library.Websites));
+    }
+}

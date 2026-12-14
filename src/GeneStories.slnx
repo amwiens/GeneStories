@@ -1,5 +1,11 @@
 <Solution>
   <Project Path="GeneStories.Domain/GeneStories.Domain.csproj" />
+  <Folder Name="/Tests/">
+    <Project Path="../tests/GeneStories.Application.Tests/GeneStories.Application.Tests.csproj" />
+    <Project Path="../tests/GeneStories.Domain.Tests/GeneStories.Domain.Tests.csproj" />
+    <Project Path="../tests/GeneStories.Infrastructure.Tests/GeneStories.Infrastructure.Tests.csproj" />
+    <Project Path="../tests/GeneStories.Tests/GeneStories.Tests.csproj" />
+  </Folder>
   <Project Path="GeneStories.Application/GeneStories.Application.csproj" />
   <Project Path="GeneStories.Infrastructure/GeneStories.Infrastructure.csproj" />
   <Project Path="GeneStories/GeneStories.csproj" />

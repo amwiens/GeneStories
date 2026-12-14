@@ -1,0 +1,249 @@
+using GeneStories.Application.Models;
+using GeneStories.Domain;
+
+namespace GeneStories.Infrastructure.Tests;
+
+public class SqliteArchiveRepositoryTests
+{
+    [Fact]
+    public async Task SavePersonAsync_RoundTripsThroughThePeoplePage()
+    {
+        await using var archive = await TestArchive.CreateAsync();
+
+        var personId = await archive.Repository.SavePersonAsync(new Person
+        {
+            GivenName = "Ada",
+            Surname = "Lovelace",
+            Sex = Sex.Female,
+            BirthDate = "10 Dec 1815",
+        });
+
+        var page = await archive.Repository.GetPeoplePageAsync();
+
+        var person = Assert.Single(page.People);
+        Assert.Equal(personId, person.Id);
+        Assert.Equal("Ada Lovelace", person.FullName);
+        Assert.Equal(Sex.Female, person.Sex);
+        Assert.Equal("10 Dec 1815", person.BirthDate);
+    }
+
+    [Fact]
+    public async Task DeletePersonAsync_RemovesThePerson()
+    {
+        await using var archive = await TestArchive.CreateAsync();
+        var personId = await archive.Repository.SavePersonAsync(new Person
+        {
+            GivenName = "Ada",
+            Surname = "Lovelace",
+        });
+
+        await archive.Repository.DeletePersonAsync(personId);
+
+        var page = await archive.Repository.GetPeoplePageAsync();
+        Assert.Empty(page.People);
+    }
+
+    [Fact]
+    public async Task SaveFamilyAsync_LinksPartnersAndChildren()
+    {
+        await using var archive = await TestArchive.CreateAsync();
+
+        var partnerOneId = await archive.Repository.SavePersonAsync(new Person
+        {
+            GivenName = "Arthur",
+            Surname = "Ashford",
+        });
+        var partnerTwoId = await archive.Repository.SavePersonAsync(new Person
+        {
+            GivenName = "Eleanor",
+            Surname = "Whitmore",
+        });
+        var childId = await archive.Repository.SavePersonAsync(new Person
+        {
+            GivenName = "Margaret",
+            Surname = "Ashford",
+        });
+
+        var familyId = await archive.Repository.SaveFamilyAsync(
+            new Family
+            {
+                Partner1Id = partnerOneId,
+                Partner2Id = partnerTwoId,
+                MarriageDate = "1902",
+            },
+            [new FamilyChildLink(childId, ChildRelationship.Biological)]);
+
+        var page = await archive.Repository.GetFamiliesPageAsync();
+
+        var family = Assert.Single(page.Families);
+        Assert.Equal(familyId, family.Id);
+        Assert.Equal("Arthur Ashford", family.Partner1?.FullName);
+        Assert.Equal("Eleanor Whitmore", family.Partner2?.FullName);
+        Assert.Equal("1902", family.MarriageDate);
+        Assert.Equal("1 child", family.ChildrenLabel);
+        Assert.Equal(childId, Assert.Single(family.Children).ChildId);
+    }
+
+    [Fact]
+    public async Task SavePlaceAsync_RoundTripsThroughThePlacesPage()
+    {
+        await using var archive = await TestArchive.CreateAsync();
+
+        var placeId = await archive.Repository.SavePlaceAsync(new Place
+        {
+            Name = "Ashford",
+            Type = PlaceType.Town,
+            Latitude = 53.0167,
+            Longitude = -1.7167,
+        });
+
+        var page = await archive.Repository.GetPlacesPageAsync();
+
+        var place = Assert.Single(page.Places);
+        Assert.Equal(placeId, place.Id);
+        Assert.Equal("Ashford", place.Name);
+        Assert.Equal(PlaceType.Town, place.Type);
+        Assert.Equal(53.0167, place.Latitude);
+    }
+
+    [Fact]
+    public async Task AddMediaAsync_MakesThePathKnownToTheRepository()
+    {
+        await using var archive = await TestArchive.CreateAsync();
+
+        var mediaId = await archive.Repository.AddMediaAsync(new MediaItem
+        {
+            Title = "Portrait",
+            FilePath = "photos/portrait.jpg",
+            Type = MediaType.Image,
+        });
+
+        Assert.True(await archive.Repository.MediaPathExistsAsync("photos/portrait.jpg"));
+        Assert.False(await archive.Repository.MediaPathExistsAsync("photos/missing.jpg"));
+
+        var library = await archive.Repository.GetLibraryAsync();
+        var media = Assert.Single(library.Media);
+        Assert.Equal(mediaId, media.Id);
+        Assert.Equal("Portrait", media.Title);
+    }
+
+    [Fact]
+    public async Task AddAttachmentAsync_ReplacesThePrimaryThumbnail()
+    {
+        await using var archive = await TestArchive.CreateAsync();
+
+        var personId = await archive.Repository.SavePersonAsync(new Person
+        {
+            GivenName = "Ada",
+            Surname = "Lovelace",
+        });
+        var firstMediaId = await archive.Repository.AddMediaAsync(new MediaItem
+        {
+            Title = "First portrait",
+            FilePath = "photos/first.jpg",
+            Type = MediaType.Image,
+            Thumbnail = [1, 2, 3],
+        });
+        var secondMediaId = await archive.Repository.AddMediaAsync(new MediaItem
+        {
+            Title = "Second portrait",
+            FilePath = "photos/second.jpg",
+            Type = MediaType.Image,
+            Thumbnail = [4, 5, 6],
+        });
+
+        var firstResult = await archive.Repository.AddAttachmentAsync(new MediaAttachment
+        {
+            MediaItemId = firstMediaId,
+            LinkType = MediaLinkType.Person,
+            TargetId = personId,
+            IsPrimary = true,
+        });
+        var secondResult = await archive.Repository.AddAttachmentAsync(new MediaAttachment
+        {
+            MediaItemId = secondMediaId,
+            LinkType = MediaLinkType.Person,
+            TargetId = personId,
+            IsPrimary = true,
+        });
+
+        Assert.Equal(AttachmentAddResult.Added, firstResult);
+        Assert.Equal(AttachmentAddResult.Added, secondResult);
+
+        var page = await archive.Repository.GetPeoplePageAsync();
+        Assert.Equal([4, 5, 6], page.PrimaryThumbnails[personId]);
+    }
+
+    [Fact]
+    public async Task AddAttachmentAsync_ReportsDuplicateLinks()
+    {
+        await using var archive = await TestArchive.CreateAsync();
+
+        var personId = await archive.Repository.SavePersonAsync(new Person
+        {
+            GivenName = "Ada",
+            Surname = "Lovelace",
+        });
+        var mediaId = await archive.Repository.AddMediaAsync(new MediaItem
+        {
+            Title = "Portrait",
+            FilePath = "photos/portrait.jpg",
+            Type = MediaType.Image,
+        });
+        var attachment = new MediaAttachment
+        {
+            MediaItemId = mediaId,
+            LinkType = MediaLinkType.Person,
+            TargetId = personId,
+        };
+
+        var firstResult = await archive.Repository.AddAttachmentAsync(attachment);
+        var secondResult = await archive.Repository.AddAttachmentAsync(attachment);
+
+        Assert.Equal(AttachmentAddResult.Added, firstResult);
+        Assert.Equal(AttachmentAddResult.AlreadyLinked, secondResult);
+    }
+
+    [Fact]
+    public async Task AddTagAsync_IgnoresTagNamesThatOnlyDifferByCase()
+    {
+        await using var archive = await TestArchive.CreateAsync();
+
+        var mediaId = await archive.Repository.AddMediaAsync(new MediaItem
+        {
+            Title = "Portrait",
+            FilePath = "photos/portrait.jpg",
+            Type = MediaType.Image,
+        });
+
+        await archive.Repository.AddTagAsync(mediaId, "Portrait");
+        await archive.Repository.AddTagAsync(mediaId, "portrait");
+
+        var library = await archive.Repository.GetLibraryAsync();
+        var media = Assert.Single(library.Media);
+        Assert.Single(media.Tags);
+    }
+
+    [Fact]
+    public async Task AddWebsiteAsync_TracksWebsiteUrls()
+    {
+        await using var archive = await TestArchive.CreateAsync();
+
+        var websiteId = await archive.Repository.AddWebsiteAsync(new Website
+        {
+            Url = "https://example.com/family",
+            Name = "Family history",
+        });
+
+        Assert.True(await archive.Repository.WebsiteUrlExistsAsync("https://example.com/family"));
+        Assert.True(await archive.Repository.WebsiteUrlExistsAsync("https://example.com/family", exceptId: null));
+        Assert.False(await archive.Repository.WebsiteUrlExistsAsync(
+            "https://example.com/family",
+            exceptId: websiteId));
+
+        var library = await archive.Repository.GetLibraryAsync();
+        var website = Assert.Single(library.Websites);
+        Assert.Equal(websiteId, website.Id);
+        Assert.Equal("Family history", website.Name);
+    }
+}
