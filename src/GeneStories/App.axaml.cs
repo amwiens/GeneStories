@@ -4,6 +4,7 @@ using Avalonia.Markup.Xaml;
 using GeneStories.Infrastructure;
 using GeneStories.Infrastructure.Persistence;
 using GeneStories.Infrastructure.Settings;
+using GeneStories.Infrastructure.Web;
 using GeneStories.Services;
 using GeneStories.ViewModels;
 using GeneStories.Views;
@@ -27,6 +28,7 @@ public partial class App : Avalonia.Application
             theme.ApplyStartupTheme();
 
             var thumbnails = new MediaThumbnailService();
+            var websiteMetadata = new HttpWebsiteMetadataService();
             var archiveState = new ArchiveState();
             var archive = new SqliteArchiveService(archiveState, thumbnails);
             var repository = new SqliteArchiveRepository(archiveState);
@@ -39,6 +41,7 @@ public partial class App : Avalonia.Application
                 archive,
                 repository,
                 thumbnails,
+                websiteMetadata,
                 settings,
                 dialogs,
                 theme,
