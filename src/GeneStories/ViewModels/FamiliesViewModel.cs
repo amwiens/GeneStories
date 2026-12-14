@@ -19,6 +19,7 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
     private readonly DialogService _dialogs;
     private readonly ToastService _toasts;
     private readonly ArchiveEvents _events;
+    private readonly Func<int, Task> _openPerson;
 
     private List<Family> _allFamilies = new();
     private Dictionary<int, byte[]> _primaryThumbnails = new();
@@ -30,13 +31,15 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
         IArchiveRepository repository,
         DialogService dialogs,
         ToastService toasts,
-        ArchiveEvents events)
+        ArchiveEvents events,
+        Func<int, Task> openPerson)
     {
         _archive = archive;
         _repository = repository;
         _dialogs = dialogs;
         _toasts = toasts;
         _events = events;
+        _openPerson = openPerson;
     }
 
     public ObservableCollection<Family> Families { get; } = new();
@@ -165,6 +168,15 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
             EmptyTitle = "No matches";
             EmptyMessage = $"No family matches \"{query}\". Try another name or clear the search.";
         }
+    }
+
+    [RelayCommand]
+    private async Task OpenPersonAsync(Person? person)
+    {
+        if (person is null)
+            return;
+
+        await _openPerson(person.Id);
     }
 
     [RelayCommand]

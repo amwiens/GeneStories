@@ -52,6 +52,7 @@
                         <ListBox Classes="entity-list"
                                  ItemsSource="{Binding People}"
                                  SelectedItem="{Binding SelectedPerson, Mode=TwoWay}"
+                                 SelectionChanged="OnSelectionChanged"
                                  ItemContainerTheme="{StaticResource GsEntityListItem}"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                             <ListBox.ItemTemplate>

@@ -46,7 +46,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         _events = events;
 
         PeoplePage = new PeopleViewModel(archive, repository, dialogs, toasts, events);
-        FamiliesPage = new FamiliesViewModel(archive, repository, dialogs, toasts, events);
+        FamiliesPage = new FamiliesViewModel(archive, repository, dialogs, toasts, events, OpenPersonFromFamilyAsync);
         PlacesPage = new PlacesViewModel(archive, repository, dialogs, toasts, events);
         PlaceDetailPage = new PlaceDetailViewModel(
             () => CurrentPage = PlacesPage,
@@ -396,6 +396,12 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         {
             await _dialogs.ShowErrorAsync("This page could not be loaded", ex.Message);
         }
+    }
+
+    private async Task OpenPersonFromFamilyAsync(int personId)
+    {
+        await NavigateToAsync("people");
+        await PeoplePage.SelectPersonAsync(personId);
     }
 
     private async Task OpenPeopleAndCreateAsync()

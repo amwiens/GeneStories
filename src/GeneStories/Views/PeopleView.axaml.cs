@@ -8,4 +8,10 @@ public partial class PeopleView : UserControl
     {
         InitializeComponent();
     }
+
+    private void OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ListBox listBox && listBox.SelectedItem is { } selected)
+            listBox.ScrollIntoView(selected);
+    }
 }
