@@ -97,6 +97,25 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
         }
     }
 
+    public async Task SelectPersonAsync(int personId)
+    {
+        if (!_archive.IsOpen)
+            return;
+
+        if (!string.IsNullOrWhiteSpace(SearchText))
+            SearchText = string.Empty;
+
+        var match = People.FirstOrDefault(person => person.Id == personId);
+        if (match is null)
+        {
+            await LoadAsync();
+            match = People.FirstOrDefault(person => person.Id == personId);
+        }
+
+        if (match is not null)
+            SelectedPerson = match;
+    }
+
     partial void OnSearchTextChanged(string value) => ApplyFilter();
 
     private void ApplyFilter()
