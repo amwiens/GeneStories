@@ -70,6 +70,44 @@ public class PageDataTests
     }
 
     [Fact]
+    public void PlacesPageData_KeepsPlacesThumbnailsAndMediaLinks()
+    {
+        var place = new Place { Name = "Ashford" };
+        var detail = new Place { Name = "St Mary's", OwnerPlaceId = 42 };
+        var thumbnails = new Dictionary<int, byte[]> { [42] = [1, 2, 3] };
+        var media = new LinkedMediaItem(
+            MediaItemId: 11,
+            Title: "Village square",
+            Caption: "The market before the war",
+            DateText: "1908",
+            TypeLabel: "Photograph",
+            FileName: "square.jpg",
+            Thumbnail: [4, 5, 6]);
+        var detailMedia = new LinkedMediaItem(
+            MediaItemId: 12,
+            Title: "Church register",
+            Caption: null,
+            DateText: "1881",
+            TypeLabel: "Document",
+            FileName: "register.jpg",
+            Thumbnail: null);
+        var mediaLinks = new Dictionary<int, IReadOnlyList<LinkedMediaItem>>
+        {
+            [42] = [media],
+            [43] = [detailMedia],
+        };
+
+        var page = new PlacesPageData([place, detail], thumbnails, mediaLinks);
+
+        Assert.Equal(2, page.Places.Count);
+        Assert.Same(place, page.Places[0]);
+        Assert.Same(detail, page.Places[1]);
+        Assert.Equal([1, 2, 3], page.PrimaryThumbnails[42]);
+        Assert.Same(media, Assert.Single(page.MediaLinks[42]));
+        Assert.Same(detailMedia, Assert.Single(page.MediaLinks[43]));
+    }
+
+    [Fact]
     public void DashboardData_KeepsCountsAndRecentRecords()
     {
         var archive = new ArchiveInfo { Name = "Family" };

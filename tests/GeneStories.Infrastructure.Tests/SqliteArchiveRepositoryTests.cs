@@ -283,6 +283,68 @@ public class SqliteArchiveRepositoryTests
     }
 
     [Fact]
+    public async Task GetPlacesPageAsync_ReturnsLinkedMediaForPlacesAndDetails()
+    {
+        await using var archive = await TestArchive.CreateAsync();
+
+        var placeId = await archive.Repository.SavePlaceAsync(new Place
+        {
+            Name = "Ashford",
+            Type = PlaceType.Town,
+        });
+        var detailId = await archive.Repository.SavePlaceAsync(new Place
+        {
+            Name = "St Mary's",
+            Type = PlaceType.Parish,
+            OwnerPlaceId = placeId,
+        });
+        var squareMediaId = await archive.Repository.AddMediaAsync(new MediaItem
+        {
+            Title = "Village square",
+            FilePath = "photos/square.jpg",
+            Type = MediaType.Image,
+            DateText = "1908",
+            Thumbnail = [1, 2, 3],
+            AddedUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+        });
+        var registerMediaId = await archive.Repository.AddMediaAsync(new MediaItem
+        {
+            Title = "Church register",
+            FilePath = "photos/register.png",
+            Type = MediaType.Document,
+            DateText = "1881",
+            AddedUtc = new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc),
+        });
+
+        await archive.Repository.AddAttachmentAsync(new MediaAttachment
+        {
+            MediaItemId = squareMediaId,
+            LinkType = MediaLinkType.Place,
+            TargetId = placeId,
+            Caption = "The market before the war",
+        });
+        await archive.Repository.AddAttachmentAsync(new MediaAttachment
+        {
+            MediaItemId = registerMediaId,
+            LinkType = MediaLinkType.Place,
+            TargetId = detailId,
+        });
+
+        var page = await archive.Repository.GetPlacesPageAsync();
+
+        var placeMedia = Assert.Single(page.MediaLinks[placeId]);
+        Assert.Equal(squareMediaId, placeMedia.MediaItemId);
+        Assert.Equal("The market before the war", placeMedia.DisplayLabel);
+        Assert.Equal("1908", placeMedia.DateLabel);
+        Assert.Equal([1, 2, 3], placeMedia.Thumbnail);
+
+        var detailMedia = Assert.Single(page.MediaLinks[detailId]);
+        Assert.Equal(registerMediaId, detailMedia.MediaItemId);
+        Assert.Equal("Church register", detailMedia.DisplayLabel);
+        Assert.Equal("1881", detailMedia.DateLabel);
+    }
+
+    [Fact]
     public async Task AddAttachmentAsync_ReportsDuplicateLinks()
     {
         await using var archive = await TestArchive.CreateAsync();

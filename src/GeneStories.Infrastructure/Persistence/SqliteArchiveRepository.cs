@@ -147,8 +147,9 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             .ToListAsync(cancellationToken);
 
         var thumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Place, cancellationToken);
+        var mediaLinks = await GetMediaLinksAsync(db, MediaLinkType.Place, cancellationToken);
 
-        return new PlacesPageData(places, thumbnails);
+        return new PlacesPageData(places, thumbnails, mediaLinks);
     }
 
     public async Task<LibraryData> GetLibraryAsync(CancellationToken cancellationToken = default)

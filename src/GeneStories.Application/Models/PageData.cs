@@ -39,7 +39,8 @@ public sealed record FamiliesPageData(
 /// </summary>
 public sealed record PlacesPageData(
     IReadOnlyList<Place> Places,
-    IReadOnlyDictionary<int, byte[]> PrimaryThumbnails);
+    IReadOnlyDictionary<int, byte[]> PrimaryThumbnails,
+    IReadOnlyDictionary<int, IReadOnlyList<LinkedMediaItem>> MediaLinks);
 
 /// <summary>
 /// Everything the library page needs for a single render.

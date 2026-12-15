@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
 			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 			 xmlns:vm="using:GeneStories.ViewModels"
+			 xmlns:appModels="using:GeneStories.Application.Models"
 			 x:Class="GeneStories.Views.PlaceDetailView"
 			 x:DataType="vm:PlaceDetailViewModel">
   <Grid Background="{DynamicResource GsAppBackgroundBrush}" RowDefinitions="Auto,*">
@@ -44,6 +45,39 @@
 			<StackPanel Spacing="4"><TextBlock Classes="field-label" Text="Address"/><TextBlock Classes="body" Text="{Binding Place.Address, TargetNullValue=No address recorded.}" TextWrapping="Wrap"/></StackPanel>
 		  </StackPanel>
 		  <StackPanel Spacing="10"><TextBlock Classes="section-label" Text="NOTES"/><TextBlock Classes="body" Text="{Binding Place.Notes, TargetNullValue=No notes recorded.}" TextWrapping="Wrap"/></StackPanel>
+		  <StackPanel Spacing="12">
+			<Grid ColumnDefinitions="*,Auto">
+			  <TextBlock Classes="section-label" Text="LINKED MEDIA" VerticalAlignment="Center"/>
+			  <TextBlock Grid.Column="1" Classes="caption" Text="{Binding PlaceMediaSummary}" VerticalAlignment="Center"/>
+			</Grid>
+			<ItemsControl ItemsSource="{Binding PlaceMedia}" IsVisible="{Binding HasPlaceMedia}">
+			  <ItemsControl.ItemsPanel>
+				<ItemsPanelTemplate><StackPanel Spacing="8"/></ItemsPanelTemplate>
+			  </ItemsControl.ItemsPanel>
+			  <ItemsControl.ItemTemplate>
+				<DataTemplate x:DataType="appModels:LinkedMediaItem">
+				  <Border Classes="inset" Padding="10">
+					<Grid ColumnDefinitions="52,*" ColumnSpacing="12">
+					  <Border Width="52" Height="52" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource GsSurfaceAltBrush}">
+						<Grid>
+						  <Image Source="{Binding Thumbnail, Converter={StaticResource ByteArrayToImage}}" Stretch="UniformToFill" IsVisible="{Binding HasThumbnail}"/>
+						  <Path Classes="icon accent" Data="M3 3h18v18H3z M21 15l-5-5L5 21" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasThumbnail}"/>
+						</Grid>
+					  </Border>
+					  <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+						<TextBlock Text="{Binding DisplayLabel}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DisplayLabel}"/>
+						<TextBlock Text="{Binding DateLabel}" Classes="caption" FontSize="10.5" IsVisible="{Binding HasDateText}"/>
+						<TextBlock Text="{Binding TypeLabel}" Classes="caption" FontSize="10"/>
+					  </StackPanel>
+					</Grid>
+				  </Border>
+				</DataTemplate>
+			  </ItemsControl.ItemTemplate>
+			</ItemsControl>
+			<Border Classes="inset" Padding="12" IsVisible="{Binding !HasPlaceMedia}">
+			  <TextBlock Classes="caption" Text="No media is linked to this place yet." TextWrapping="Wrap"/>
+			</Border>
+		  </StackPanel>
 		</StackPanel></ScrollViewer>
 		<Border Grid.Row="1" BorderBrush="{DynamicResource GsBorderBrush}" BorderThickness="0,1,0,0" Padding="18,12" Background="{DynamicResource GsSurfaceAltBrush}">
 		  <Grid ColumnDefinitions="Auto,*,Auto"><Button Classes="danger" Command="{Binding DeleteCommand}"><StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="icon small danger" Data="M3 6h18 M8 6V4h8v2 M19 6l-1 14H6L5 6 M10 11v6 M14 11v6"/><TextBlock Text="Delete"/></StackPanel></Button><Button Grid.Column="2" Classes="primary" Command="{Binding EditCommand}"><StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="icon small" Stroke="{DynamicResource GsAccentTextBrush}" Data="M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/><TextBlock Text="Edit details" FontWeight="SemiBold"/></StackPanel></Button></Grid>

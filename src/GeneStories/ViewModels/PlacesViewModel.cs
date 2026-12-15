@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GeneStories.Application.Abstractions;
+using GeneStories.Application.Models;
 using GeneStories.Domain;
 using GeneStories.Services;
 
@@ -21,6 +22,7 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
 
     private List<Place> _allPlaces = new();
     private Dictionary<int, byte[]> _primaryThumbnails = new();
+    private Dictionary<int, IReadOnlyList<LinkedMediaItem>> _mediaLinks = new();
 
     public PlacesViewModel(
         IArchiveService archive,
@@ -37,6 +39,8 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
     }
 
     public ObservableCollection<Place> Places { get; } = new();
+
+    public ObservableCollection<LinkedMediaItem> PlaceMedia { get; } = new();
 
     public event Action<Place, Place>? PlaceDetailRequested;
 
@@ -62,6 +66,12 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
     [ObservableProperty]
     public partial bool HasResults { get; set; }
 
+    [ObservableProperty]
+    public partial bool HasPlaceMedia { get; set; }
+
+    [ObservableProperty]
+    public partial string PlaceMediaSummary { get; set; } = "No linked media";
+
     public bool HasSelection => SelectedPlace is not null;
 
     public async Task LoadAsync()
@@ -76,6 +86,7 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
             var data = await _repository.GetPlacesPageAsync();
             _allPlaces = data.Places.ToList();
             _primaryThumbnails = new Dictionary<int, byte[]>(data.PrimaryThumbnails);
+            _mediaLinks = new Dictionary<int, IReadOnlyList<LinkedMediaItem>>(data.MediaLinks);
 
             foreach (var place in _allPlaces)
             {
@@ -90,6 +101,8 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
                 SelectedPlace = Places.FirstOrDefault(p => p.Id == id) ?? Places.FirstOrDefault();
             else if (SelectedPlace is null && Places.Count > 0)
                 SelectedPlace = Places[0];
+
+            RefreshPlaceMedia();
         }
         finally
         {
@@ -132,6 +145,32 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
             EmptyTitle = "No matches";
             EmptyMessage = $"No place matches \"{query}\". Try another spelling or clear the search.";
         }
+    }
+
+    partial void OnSelectedPlaceChanged(Place? value) => RefreshPlaceMedia();
+
+    public IReadOnlyList<LinkedMediaItem> GetMediaLinksFor(int placeId)
+        => _mediaLinks.TryGetValue(placeId, out var media)
+            ? media
+            : Array.Empty<LinkedMediaItem>();
+
+    private void RefreshPlaceMedia()
+    {
+        var media = SelectedPlace is { } place
+            ? GetMediaLinksFor(place.Id)
+            : Array.Empty<LinkedMediaItem>();
+
+        PlaceMedia.Clear();
+        foreach (var item in media)
+            PlaceMedia.Add(item);
+
+        HasPlaceMedia = PlaceMedia.Count > 0;
+        PlaceMediaSummary = PlaceMedia.Count switch
+        {
+            0 => "No linked media",
+            1 => "1 item",
+            _ => $"{PlaceMedia.Count} items",
+        };
     }
 
     [RelayCommand]

@@ -52,7 +52,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         PlaceDetailPage = new PlaceDetailViewModel(
             () => CurrentPage = PlacesPage,
             PlacesPage.EditPlaceDetailAsync,
-            PlacesPage.DeletePlaceDetailAsync);
+            PlacesPage.DeletePlaceDetailAsync,
+            PlacesPage.GetMediaLinksFor);
         PlacesPage.PlaceDetailRequested += PlaceDetailPage.Show;
         PlacesPage.PlaceDetailRequested += (_, _) => CurrentPage = PlaceDetailPage;
         LibraryPage = new LibraryViewModel(archive, repository, thumbnails, websiteMetadata, dialogs, toasts, events);
