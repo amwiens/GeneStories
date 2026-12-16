@@ -35,4 +35,11 @@
       <DependentUpon>MediaEditorDialog.axaml</DependentUpon>
     </Compile>
   </ItemGroup>
+
+  <!-- Copy RapidOcrNet model files to output directory -->
+  <ItemGroup>
+    <None Include="$(NuGetPackageRoot)rapidocrnet\4.2.0\models\**\*" CopyToOutputDirectory="PreserveNewest">
+      <Link>models\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </None>
+  </ItemGroup>
 </Project>

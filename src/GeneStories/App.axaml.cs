@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using GeneStories.Infrastructure;
+using GeneStories.Infrastructure.Ocr;
 using GeneStories.Infrastructure.Persistence;
 using GeneStories.Infrastructure.Settings;
 using GeneStories.Infrastructure.Web;
@@ -29,6 +30,7 @@ public partial class App : Avalonia.Application
 
             var thumbnails = new MediaThumbnailService();
             var websiteMetadata = new HttpWebsiteMetadataService();
+            var imageTextExtractor = new RapidOcrImageTextExtractor();
             var archiveState = new ArchiveState();
             var archive = new SqliteArchiveService(archiveState, thumbnails);
             var repository = new SqliteArchiveRepository(archiveState);
@@ -43,12 +45,14 @@ public partial class App : Avalonia.Application
                 repository,
                 thumbnails,
                 websiteMetadata,
+                imageTextExtractor,
                 urlLauncher,
                 settings,
                 dialogs,
                 theme,
                 toasts,
                 events);
+            desktop.Exit += (_, _) => imageTextExtractor.Dispose();
             var window = new MainWindow
             {
                 DataContext = viewModel,

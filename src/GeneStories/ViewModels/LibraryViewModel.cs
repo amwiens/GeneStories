@@ -20,6 +20,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
     private readonly IArchiveRepository _repository;
     private readonly IThumbnailService _thumbnails;
     private readonly IWebsiteMetadataService _websiteMetadata;
+    private readonly IImageTextExtractor _imageTextExtractor;
     private readonly IUrlLauncher _urlLauncher;
     private readonly DialogService _dialogs;
     private readonly ToastService _toasts;
@@ -42,6 +43,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         IArchiveRepository repository,
         IThumbnailService thumbnails,
         IWebsiteMetadataService websiteMetadata,
+        IImageTextExtractor imageTextExtractor,
         IUrlLauncher urlLauncher,
         DialogService dialogs,
         ToastService toasts,
@@ -51,6 +53,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         _repository = repository;
         _thumbnails = thumbnails;
         _websiteMetadata = websiteMetadata;
+        _imageTextExtractor = imageTextExtractor;
         _urlLauncher = urlLauncher;
         _dialogs = dialogs;
         _toasts = toasts;
@@ -633,7 +636,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
     [RelayCommand]
     private async Task AddMediaAsync()
     {
-        var editor = new AddMediaDialogViewModel();
+        var editor = new AddMediaDialogViewModel(imageTextExtractor: _imageTextExtractor);
         if (!await _dialogs.ShowAddMediaDialogAsync(editor))
             return;
 
@@ -697,7 +700,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         if (Editor is null || SelectedCard is null)
             return;
 
-        var editorVm = new AddMediaDialogViewModel(SelectedCard.Item);
+        var editorVm = new AddMediaDialogViewModel(SelectedCard.Item, _imageTextExtractor);
         if (!await _dialogs.ShowAddMediaDialogAsync(editorVm))
             return;
 

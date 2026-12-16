@@ -1,15 +1,21 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GeneStories.Application.Abstractions;
 using GeneStories.Domain;
 
 namespace GeneStories.ViewModels;
 
 public partial class AddMediaDialogViewModel : ObservableObject
 {
-    public AddMediaDialogViewModel(MediaItem? item = null)
+    private readonly IImageTextExtractor? _imageTextExtractor;
+
+    public AddMediaDialogViewModel(MediaItem? item = null, IImageTextExtractor? imageTextExtractor = null)
     {
+        _imageTextExtractor = imageTextExtractor;
         IsEditing = item is not null;
         if (item is null)
             return;
@@ -33,6 +39,8 @@ public partial class AddMediaDialogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ValidationMessage))]
     [NotifyPropertyChangedFor(nameof(HasFile))]
     [NotifyPropertyChangedFor(nameof(FileName))]
+    [NotifyPropertyChangedFor(nameof(CanOcrImage))]
+    [NotifyCanExecuteChangedFor(nameof(OcrImageCommand))]
     public partial string? FilePath { get; set; }
 
     [ObservableProperty]
@@ -47,9 +55,24 @@ public partial class AddMediaDialogViewModel : ObservableObject
     public partial string Description { get; set; } = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsImage))]
+    [NotifyPropertyChangedFor(nameof(CanOcrImage))]
+    [NotifyCanExecuteChangedFor(nameof(OcrImageCommand))]
     public partial MediaTypeOption SelectedType { get; set; } = OptionLists.MediaTypes[0];
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanOcrImage))]
+    [NotifyPropertyChangedFor(nameof(OcrButtonLabel))]
+    [NotifyCanExecuteChangedFor(nameof(OcrImageCommand))]
+    public partial bool IsOcrBusy { get; set; }
+
+    [ObservableProperty]
+    public partial string OcrStatus { get; set; } = string.Empty;
+
     public bool HasFile => !string.IsNullOrWhiteSpace(FilePath);
+    public bool IsImage => SelectedType.Value == MediaType.Image;
+    public bool CanOcrImage => HasFile && IsImage && !IsOcrBusy && _imageTextExtractor is not null;
+    public string OcrButtonLabel => IsOcrBusy ? "Reading text..." : "Read text from image";
     public string FileName => string.IsNullOrWhiteSpace(FilePath) ? "No file selected" : Path.GetFileName(FilePath);
     public bool CanSave => HasFile && !string.IsNullOrWhiteSpace(Title);
     public string ValidationMessage
@@ -59,6 +82,40 @@ public partial class AddMediaDialogViewModel : ObservableObject
             if (!HasFile) return IsEditing ? "The library item has no file." : "Choose a file to add to the library.";
             if (string.IsNullOrWhiteSpace(Title)) return "Add a title before saving this item.";
             return string.Empty;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanOcrImage))]
+    private async Task OcrImageAsync()
+    {
+        if (_imageTextExtractor is null || string.IsNullOrWhiteSpace(FilePath))
+            return;
+
+        try
+        {
+            IsOcrBusy = true;
+            OcrStatus = "Reading text from the image...";
+
+            var text = await _imageTextExtractor.ExtractTextAsync(FilePath);
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                OcrStatus = "No text was found in this image.";
+                return;
+            }
+
+            Description = string.IsNullOrWhiteSpace(Description)
+                ? text
+                : Description.TrimEnd() + Environment.NewLine + Environment.NewLine + text;
+
+            OcrStatus = "Text added to the description.";
+        }
+        catch (Exception ex)
+        {
+            OcrStatus = $"Could not read text: {ex.Message}";
+        }
+        finally
+        {
+            IsOcrBusy = false;
         }
     }
 
@@ -76,6 +133,7 @@ public partial class AddMediaDialogViewModel : ObservableObject
         if (string.IsNullOrWhiteSpace(Title))
             Title = Path.GetFileNameWithoutExtension(path);
         SelectedType = OptionLists.MediaTypeFor(InferType(path));
+        OcrStatus = string.Empty;
     }
 
     private static MediaType InferType(string path)
