@@ -325,18 +325,21 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
-            await _dialogs.ShowErrorAsync("Website URL is invalid", "Enter a complete web address starting with http:// or https:// before looking up its title.");
+            await _dialogs.ShowErrorAsync("Website URL is invalid", "Enter a complete web address starting with http:// or https:// before looking up its details.");
             return;
         }
 
         try
         {
-            WebsiteEditor.Name = await _websiteMetadata.GetTitleAsync(uri);
-            _toasts.Success("Website title found", WebsiteEditor.Name);
+            var metadata = await _websiteMetadata.GetPageMetadataAsync(uri);
+            WebsiteEditor.Name = metadata.Title;
+            if (!string.IsNullOrWhiteSpace(metadata.Content))
+                WebsiteEditor.Content = metadata.Content;
+            _toasts.Success("Website details found", WebsiteEditor.Name);
         }
         catch (Exception ex)
         {
-            await _dialogs.ShowErrorAsync("Could not look up website title", ex.Message);
+            await _dialogs.ShowErrorAsync("Could not look up website details", ex.Message);
         }
     }
 

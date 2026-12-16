@@ -1,9 +1,11 @@
+﻿using GeneStories.Application.Models;
+
 namespace GeneStories.Application.Abstractions;
 
 /// <summary>
-/// Reads public metadata from a website, such as the title shown on the page.
+/// Reads public metadata from a website, such as the title and main content.
 /// </summary>
 public interface IWebsiteMetadataService
 {
-    Task<string> GetTitleAsync(Uri uri, CancellationToken cancellationToken = default);
+    Task<WebsitePageMetadata> GetPageMetadataAsync(Uri uri, CancellationToken cancellationToken = default);
 }
