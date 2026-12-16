@@ -398,6 +398,73 @@
                                                    TextWrapping="Wrap" />
                                     </Border>
                                 </StackPanel>
+
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Classes="section-label" Text="WEBSITES" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Classes="caption"
+                                                   Text="{Binding WebsiteLinkSummary}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+
+                                    <ItemsControl ItemsSource="{Binding WebsiteLinks}" IsVisible="{Binding HasWebsiteLinks}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Spacing="8" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:LinkedWebsiteViewModel">
+                                                <Button Classes="ghost"
+                                                        Padding="0"
+                                                        HorizontalAlignment="Stretch"
+                                                        HorizontalContentAlignment="Stretch"
+                                                        Command="{Binding OpenCommand}"
+                                                        ToolTip.Tip="Open website">
+                                                    <Border Classes="inset" Padding="10">
+                                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                                            <Border Width="38"
+                                                                    Height="38"
+                                                                    CornerRadius="12"
+                                                                    Background="{DynamicResource GsAccentSoftBrush}">
+                                                                <Path Classes="icon small accent"
+                                                                      Data="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                                                            </Border>
+                                                            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding DisplayName}"
+                                                                           FontSize="12.5"
+                                                                           FontWeight="SemiBold"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           ToolTip.Tip="{Binding DisplayName}" />
+                                                                <TextBlock Text="{Binding Url}"
+                                                                           Classes="caption"
+                                                                           FontSize="10.5"
+                                                                           TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock Text="{Binding CaptionLabel}"
+                                                                           Classes="caption"
+                                                                           FontSize="10"
+                                                                           IsVisible="{Binding HasCaption}"
+                                                                           TextWrapping="Wrap" />
+                                                            </StackPanel>
+                                                            <Path Grid.Column="2"
+                                                                  Classes="icon small"
+                                                                  Data="M14 3h7v7 M10 14 21 3 M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
+                                                                  Opacity="0.55"
+                                                                  VerticalAlignment="Center" />
+                                                        </Grid>
+                                                    </Border>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <Border Classes="inset" Padding="12" IsVisible="{Binding !HasWebsiteLinks}">
+                                        <TextBlock Classes="caption"
+                                                   Text="No websites are linked to this family yet."
+                                                   TextWrapping="Wrap" />
+                                    </Border>
+                                </StackPanel>
                             </StackPanel>
                         </ScrollViewer>
 

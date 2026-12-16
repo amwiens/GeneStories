@@ -36,6 +36,7 @@ public enum MediaLinkType
     Person = 0,
     Family = 1,
     Place = 2,
+    Media = 3,
 }
 
 public enum ChildRelationship

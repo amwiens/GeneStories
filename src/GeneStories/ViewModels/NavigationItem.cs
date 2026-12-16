@@ -109,6 +109,20 @@ public sealed class FamilyOption
     public override string ToString() => Label;
 }
 
+public sealed class MediaOption
+{
+    public MediaOption(MediaItem? value, string label)
+    {
+        Value = value;
+        Label = label;
+    }
+
+    public MediaItem? Value { get; }
+    public string Label { get; }
+    public static MediaOption None { get; } = new(null, "— Not recorded —");
+    public override string ToString() => Label;
+}
+
 public sealed class PlaceOption
 {
     public PlaceOption(Place? value, string label)
@@ -211,6 +225,7 @@ public static class OptionLists
         new AttachmentKindOption("family", "Family"),
         new AttachmentKindOption("place", "Place"),
         new AttachmentKindOption("placeDetail", "Place details"),
+        new AttachmentKindOption("media", "Media item"),
     };
 
     public static IReadOnlyList<MediaFilterOption> MediaFilters { get; } = new[]
@@ -266,6 +281,16 @@ public static class OptionLists
     {
         var options = new List<FamilyOption> { FamilyOption.None };
         options.AddRange(families.Select(family => new FamilyOption(family, family.DisplayName)));
+        return options;
+    }
+
+    public static List<MediaOption> BuildMediaOptions(IEnumerable<MediaItem> media, bool includeNone = true)
+    {
+        var options = includeNone ? new List<MediaOption> { MediaOption.None } : new List<MediaOption>();
+        options.AddRange(media
+            .OrderBy(item => item.Title)
+            .ThenBy(item => item.FileName)
+            .Select(item => new MediaOption(item, item.Title)));
         return options;
     }
 }

@@ -16,6 +16,7 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
 {
     private readonly IArchiveService _archive;
     private readonly IArchiveRepository _repository;
+    private readonly IUrlLauncher _urlLauncher;
     private readonly DialogService _dialogs;
     private readonly ToastService _toasts;
     private readonly ArchiveEvents _events;
@@ -23,16 +24,19 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
     private List<Place> _allPlaces = new();
     private Dictionary<int, byte[]> _primaryThumbnails = new();
     private Dictionary<int, IReadOnlyList<LinkedMediaItem>> _mediaLinks = new();
+    private Dictionary<int, IReadOnlyList<LinkedWebsite>> _websiteLinks = new();
 
     public PlacesViewModel(
         IArchiveService archive,
         IArchiveRepository repository,
+        IUrlLauncher urlLauncher,
         DialogService dialogs,
         ToastService toasts,
         ArchiveEvents events)
     {
         _archive = archive;
         _repository = repository;
+        _urlLauncher = urlLauncher;
         _dialogs = dialogs;
         _toasts = toasts;
         _events = events;
@@ -41,6 +45,8 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
     public ObservableCollection<Place> Places { get; } = new();
 
     public ObservableCollection<LinkedMediaItem> PlaceMedia { get; } = new();
+
+    public ObservableCollection<LinkedWebsiteViewModel> WebsiteLinks { get; } = new();
 
     public event Action<Place, Place>? PlaceDetailRequested;
 
@@ -72,6 +78,12 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
     [ObservableProperty]
     public partial string PlaceMediaSummary { get; set; } = "No linked media";
 
+    [ObservableProperty]
+    public partial bool HasWebsiteLinks { get; set; }
+
+    [ObservableProperty]
+    public partial string WebsiteLinkSummary { get; set; } = "No websites";
+
     public bool HasSelection => SelectedPlace is not null;
 
     public async Task LoadAsync()
@@ -87,6 +99,7 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
             _allPlaces = data.Places.ToList();
             _primaryThumbnails = new Dictionary<int, byte[]>(data.PrimaryThumbnails);
             _mediaLinks = new Dictionary<int, IReadOnlyList<LinkedMediaItem>>(data.MediaLinks);
+            _websiteLinks = new Dictionary<int, IReadOnlyList<LinkedWebsite>>(data.WebsiteLinks);
 
             foreach (var place in _allPlaces)
             {
@@ -103,6 +116,7 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
                 SelectedPlace = Places[0];
 
             RefreshPlaceMedia();
+            RefreshWebsiteLinks();
         }
         finally
         {
@@ -147,7 +161,11 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
         }
     }
 
-    partial void OnSelectedPlaceChanged(Place? value) => RefreshPlaceMedia();
+    partial void OnSelectedPlaceChanged(Place? value)
+    {
+        RefreshPlaceMedia();
+        RefreshWebsiteLinks();
+    }
 
     public IReadOnlyList<LinkedMediaItem> GetMediaLinksFor(int placeId)
         => _mediaLinks.TryGetValue(placeId, out var media)
@@ -171,6 +189,42 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
             1 => "1 item",
             _ => $"{PlaceMedia.Count} items",
         };
+    }
+
+    public IReadOnlyList<LinkedWebsite> GetWebsiteLinksFor(int placeId)
+        => _websiteLinks.TryGetValue(placeId, out var links)
+            ? links
+            : Array.Empty<LinkedWebsite>();
+
+    private void RefreshWebsiteLinks()
+    {
+        var links = SelectedPlace is { } place
+            ? GetWebsiteLinksFor(place.Id)
+            : Array.Empty<LinkedWebsite>();
+
+        WebsiteLinks.Clear();
+        foreach (var link in links)
+            WebsiteLinks.Add(new LinkedWebsiteViewModel(link, OpenWebsiteLinkAsync));
+
+        HasWebsiteLinks = WebsiteLinks.Count > 0;
+        WebsiteLinkSummary = WebsiteLinks.Count switch
+        {
+            0 => "No websites",
+            1 => "1 website",
+            _ => $"{WebsiteLinks.Count} websites",
+        };
+    }
+
+    private async Task OpenWebsiteLinkAsync(LinkedWebsiteViewModel link)
+    {
+        try
+        {
+            await _urlLauncher.OpenAsync(link.Url);
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync("Could not open website", ex.Message);
+        }
     }
 
     [RelayCommand]

@@ -36,12 +36,14 @@ public partial class App : Avalonia.Application
             var dialogs = new DialogService();
             var toasts = new ToastService();
             var events = new ArchiveEvents();
+            var urlLauncher = new UrlLauncher();
 
             var viewModel = new MainViewModel(
                 archive,
                 repository,
                 thumbnails,
                 websiteMetadata,
+                urlLauncher,
                 settings,
                 dialogs,
                 theme,

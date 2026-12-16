@@ -103,8 +103,9 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
 
         var thumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Person, cancellationToken);
         var mediaLinks = await GetMediaLinksAsync(db, MediaLinkType.Person, cancellationToken);
+        var websiteLinks = await GetWebsiteLinksAsync(db, MediaLinkType.Person, cancellationToken);
 
-        return new PeoplePageData(people, places, thumbnails, mediaLinks);
+        return new PeoplePageData(people, places, thumbnails, mediaLinks, websiteLinks);
     }
 
     public async Task<FamiliesPageData> GetFamiliesPageAsync(CancellationToken cancellationToken = default)
@@ -132,8 +133,16 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         var familyThumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Family, cancellationToken);
         var personThumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Person, cancellationToken);
         var mediaLinks = await GetMediaLinksAsync(db, MediaLinkType.Family, cancellationToken);
+        var websiteLinks = await GetWebsiteLinksAsync(db, MediaLinkType.Family, cancellationToken);
 
-        return new FamiliesPageData(families, people, places, familyThumbnails, personThumbnails, mediaLinks);
+        return new FamiliesPageData(
+            families,
+            people,
+            places,
+            familyThumbnails,
+            personThumbnails,
+            mediaLinks,
+            websiteLinks);
     }
 
     public async Task<PlacesPageData> GetPlacesPageAsync(CancellationToken cancellationToken = default)
@@ -148,8 +157,9 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
 
         var thumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Place, cancellationToken);
         var mediaLinks = await GetMediaLinksAsync(db, MediaLinkType.Place, cancellationToken);
+        var websiteLinks = await GetWebsiteLinksAsync(db, MediaLinkType.Place, cancellationToken);
 
-        return new PlacesPageData(places, thumbnails, mediaLinks);
+        return new PlacesPageData(places, thumbnails, mediaLinks, websiteLinks);
     }
 
     public async Task<LibraryData> GetLibraryAsync(CancellationToken cancellationToken = default)
@@ -215,12 +225,32 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
                         ?? "Missing family",
                     MediaLinkType.Place => places.FirstOrDefault(place => place.Id == attachment.TargetId)?.Name
                         ?? "Missing place",
+                    MediaLinkType.Media => media.FirstOrDefault(item => item.Id == attachment.TargetId)?.Title
+                        ?? "Missing media item",
                     _ => "Unlinked item",
                 };
             }
         }
 
-        return new LibraryData(people, families, places, media, websites);
+        var mediaWebsiteLinks = websites
+            .SelectMany(website => website.Attachments.Select(attachment => (Website: website, Attachment: attachment)))
+            .Where(link => link.Attachment.LinkType == MediaLinkType.Media)
+            .GroupBy(link => link.Attachment.TargetId)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<LinkedWebsite>)group
+                    .OrderBy(link => link.Website.Name)
+                    .ThenBy(link => link.Website.Url)
+                    .Select(link => new LinkedWebsite(
+                        link.Website.Id,
+                        link.Website.Name,
+                        link.Website.Url,
+                        link.Attachment.Caption,
+                        link.Website.PostDate,
+                        link.Website.OwnerSiteId.HasValue))
+                    .ToList());
+
+        return new LibraryData(people, families, places, media, websites, mediaWebsiteLinks);
     }
 
     private static async Task<IReadOnlyDictionary<int, byte[]>> GetPrimaryThumbnailsAsync(
@@ -264,6 +294,34 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
                         link.MediaItem.TypeLabel,
                         link.MediaItem.FileName,
                         link.MediaItem.Thumbnail))
+                    .ToList());
+    }
+
+    private static async Task<IReadOnlyDictionary<int, IReadOnlyList<LinkedWebsite>>> GetWebsiteLinksAsync(
+        GenealogyDbContext db,
+        MediaLinkType linkType,
+        CancellationToken cancellationToken)
+    {
+        var links = await db.WebsiteAttachments.AsNoTracking()
+            .Include(link => link.Website)
+            .Where(link => link.LinkType == linkType)
+            .ToListAsync(cancellationToken);
+
+        return links
+            .Where(link => link.Website is not null)
+            .OrderBy(link => link.Website!.Name)
+            .ThenBy(link => link.Website!.Url)
+            .GroupBy(link => link.TargetId)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<LinkedWebsite>)group
+                    .Select(link => new LinkedWebsite(
+                        link.WebsiteId,
+                        link.Website!.Name,
+                        link.Website.Url,
+                        link.Caption,
+                        link.Website.PostDate,
+                        link.Website.OwnerSiteId.HasValue))
                     .ToList());
     }
 

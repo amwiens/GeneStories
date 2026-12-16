@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GeneStories.Application.Models;
 using GeneStories.Domain;
 
 namespace GeneStories.ViewModels;
@@ -50,6 +51,27 @@ public sealed partial class WebsiteAttachmentViewModel : ObservableObject
     private Task RemoveAsync() => _remove(this);
 }
 
+public sealed partial class LinkedWebsiteViewModel : ObservableObject
+{
+    private readonly Func<LinkedWebsiteViewModel, Task> _open;
+
+    public LinkedWebsiteViewModel(LinkedWebsite website, Func<LinkedWebsiteViewModel, Task> open)
+    {
+        Website = website;
+        _open = open;
+    }
+
+    public LinkedWebsite Website { get; }
+    public string DisplayName => Website.DisplayName;
+    public string Url => Website.UrlLabel;
+    public string CaptionLabel => Website.CaptionLabel;
+    public string KindLabel => Website.KindLabel;
+    public bool HasCaption => Website.HasCaption;
+
+    [RelayCommand]
+    private Task OpenAsync() => _open(this);
+}
+
 public sealed partial class WebsiteEditorViewModel : ObservableObject
 {
     public WebsiteEditorViewModel(
@@ -68,6 +90,8 @@ public sealed partial class WebsiteEditorViewModel : ObservableObject
         SelectedPerson = PersonOption.None;
         SelectedFamily = FamilyOption.None;
         SelectedPlace = PlaceOption.None;
+        SelectedPlaceDetail = PlaceOption.None;
+        SelectedMedia = MediaOption.None;
         Url = website.Url;
         Name = website.Name;
         PostDate = website.PostDate ?? string.Empty;
@@ -101,6 +125,7 @@ public sealed partial class WebsiteEditorViewModel : ObservableObject
     public List<FamilyOption> FamilyTargets { get; set; } = new() { FamilyOption.None };
     public List<PlaceOption> PlaceTargets { get; set; } = new() { PlaceOption.None };
     public List<PlaceOption> PlaceDetailTargets { get; set; } = new() { PlaceOption.None };
+    public List<MediaOption> MediaTargets { get; set; } = new() { MediaOption.None };
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSave))]
@@ -126,6 +151,7 @@ public sealed partial class WebsiteEditorViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowFamilyTarget))]
     [NotifyPropertyChangedFor(nameof(ShowPlaceTarget))]
     [NotifyPropertyChangedFor(nameof(ShowPlaceDetailTarget))]
+    [NotifyPropertyChangedFor(nameof(ShowMediaTarget))]
     [NotifyPropertyChangedFor(nameof(CanAttach))]
     public partial AttachmentKindOption SelectedAttachmentKind { get; set; }
 
@@ -145,6 +171,10 @@ public sealed partial class WebsiteEditorViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanAttach))]
     public partial PlaceOption SelectedPlaceDetail { get; set; } = PlaceOption.None;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanAttach))]
+    public partial MediaOption SelectedMedia { get; set; } = MediaOption.None;
+
     public bool CanSave => !string.IsNullOrWhiteSpace(Url) && !string.IsNullOrWhiteSpace(Name);
     public bool CanAttach => SelectedAttachmentKind?.Key switch
     {
@@ -152,12 +182,14 @@ public sealed partial class WebsiteEditorViewModel : ObservableObject
         "family" => SelectedFamily.Value is not null,
         "place" => SelectedPlace.Value is not null,
         "placeDetail" => SelectedPlaceDetail.Value is not null,
+        "media" => SelectedMedia.Value is not null,
         _ => false,
     };
     public bool ShowPersonTarget => SelectedAttachmentKind?.Key == "person";
     public bool ShowFamilyTarget => SelectedAttachmentKind?.Key == "family";
     public bool ShowPlaceTarget => SelectedAttachmentKind?.Key == "place";
     public bool ShowPlaceDetailTarget => SelectedAttachmentKind?.Key == "placeDetail";
+    public bool ShowMediaTarget => SelectedAttachmentKind?.Key == "media";
     public string AttachmentSummary => Attachments.Count switch
     {
         0 => "Not linked to anyone yet",

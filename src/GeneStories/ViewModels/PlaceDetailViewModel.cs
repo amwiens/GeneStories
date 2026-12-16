@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GeneStories.Application.Abstractions;
 using GeneStories.Application.Models;
 using GeneStories.Domain;
+using GeneStories.Services;
 
 namespace GeneStories.ViewModels;
 
@@ -14,17 +16,26 @@ public partial class PlaceDetailViewModel : ViewModelBase
     private readonly Func<Place, Task<Place?>> _editPlace;
     private readonly Func<Place, Task<bool>> _deletePlace;
     private readonly Func<int, IReadOnlyList<LinkedMediaItem>> _getPlaceMedia;
+    private readonly Func<int, IReadOnlyList<LinkedWebsite>> _getPlaceWebsites;
+    private readonly IUrlLauncher _urlLauncher;
+    private readonly DialogService _dialogs;
 
     public PlaceDetailViewModel(
         Action goBack,
         Func<Place, Task<Place?>> editPlace,
         Func<Place, Task<bool>> deletePlace,
-        Func<int, IReadOnlyList<LinkedMediaItem>> getPlaceMedia)
+        Func<int, IReadOnlyList<LinkedMediaItem>> getPlaceMedia,
+        Func<int, IReadOnlyList<LinkedWebsite>> getPlaceWebsites,
+        IUrlLauncher urlLauncher,
+        DialogService dialogs)
     {
         _goBack = goBack;
         _editPlace = editPlace;
         _deletePlace = deletePlace;
         _getPlaceMedia = getPlaceMedia;
+        _getPlaceWebsites = getPlaceWebsites;
+        _urlLauncher = urlLauncher;
+        _dialogs = dialogs;
     }
 
     [ObservableProperty]
@@ -41,11 +52,20 @@ public partial class PlaceDetailViewModel : ViewModelBase
     [ObservableProperty]
     public partial string PlaceMediaSummary { get; set; } = "No linked media";
 
+    public ObservableCollection<LinkedWebsiteViewModel> WebsiteLinks { get; } = new();
+
+    [ObservableProperty]
+    public partial bool HasWebsiteLinks { get; set; }
+
+    [ObservableProperty]
+    public partial string WebsiteLinkSummary { get; set; } = "No websites";
+
     public void Show(Place place, Place owner)
     {
         Place = place;
         OwnerName = owner.Name;
         RefreshPlaceMedia();
+        RefreshWebsiteLinks();
     }
 
     private void RefreshPlaceMedia()
@@ -67,6 +87,37 @@ public partial class PlaceDetailViewModel : ViewModelBase
         };
     }
 
+    private void RefreshWebsiteLinks()
+    {
+        var links = Place is { } place
+            ? _getPlaceWebsites(place.Id)
+            : Array.Empty<LinkedWebsite>();
+
+        WebsiteLinks.Clear();
+        foreach (var link in links)
+            WebsiteLinks.Add(new LinkedWebsiteViewModel(link, OpenWebsiteLinkAsync));
+
+        HasWebsiteLinks = WebsiteLinks.Count > 0;
+        WebsiteLinkSummary = WebsiteLinks.Count switch
+        {
+            0 => "No websites",
+            1 => "1 website",
+            _ => $"{WebsiteLinks.Count} websites",
+        };
+    }
+
+    private async Task OpenWebsiteLinkAsync(LinkedWebsiteViewModel link)
+    {
+        try
+        {
+            await _urlLauncher.OpenAsync(link.Url);
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync("Could not open website", ex.Message);
+        }
+    }
+
     [RelayCommand]
     private void GoBack() => _goBack();
 
@@ -81,6 +132,7 @@ public partial class PlaceDetailViewModel : ViewModelBase
         {
             Place = updatedPlace;
             RefreshPlaceMedia();
+            RefreshWebsiteLinks();
         }
     }
 

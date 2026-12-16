@@ -23,13 +23,19 @@ public class PageDataTests
         {
             [42] = [media],
         };
+        var website = new LinkedWebsite(7, "Family history", "https://example.com", "Family page", "1902", false);
+        var websiteLinks = new Dictionary<int, IReadOnlyList<LinkedWebsite>>
+        {
+            [42] = [website],
+        };
 
-        var page = new PeoplePageData([person], [place], thumbnails, mediaLinks);
+        var page = new PeoplePageData([person], [place], thumbnails, mediaLinks, websiteLinks);
 
         Assert.Same(person, Assert.Single(page.People));
         Assert.Same(place, Assert.Single(page.Places));
         Assert.Equal([1, 2, 3], page.PrimaryThumbnails[42]);
         Assert.Same(media, Assert.Single(page.MediaLinks[42]));
+        Assert.Same(website, Assert.Single(page.WebsiteLinks[42]));
     }
 
     [Fact]
@@ -52,6 +58,11 @@ public class PageDataTests
         {
             [42] = [media],
         };
+        var website = new LinkedWebsite(9, string.Empty, "https://example.com/family", null, null, false);
+        var websiteLinks = new Dictionary<int, IReadOnlyList<LinkedWebsite>>
+        {
+            [42] = [website],
+        };
 
         var page = new FamiliesPageData(
             [family],
@@ -59,7 +70,8 @@ public class PageDataTests
             [place],
             familyThumbnails,
             personThumbnails,
-            mediaLinks);
+            mediaLinks,
+            websiteLinks);
 
         Assert.Same(family, Assert.Single(page.Families));
         Assert.Same(person, Assert.Single(page.People));
@@ -67,6 +79,7 @@ public class PageDataTests
         Assert.Equal([1, 2, 3], page.FamilyThumbnails[42]);
         Assert.Equal([4, 5, 6], page.PersonThumbnails[7]);
         Assert.Same(media, Assert.Single(page.MediaLinks[42]));
+        Assert.Same(website, Assert.Single(page.WebsiteLinks[42]));
     }
 
     [Fact]
@@ -96,8 +109,15 @@ public class PageDataTests
             [42] = [media],
             [43] = [detailMedia],
         };
+        var website = new LinkedWebsite(13, "Parish site", "https://example.com/parish", null, "1881", true);
+        var detailWebsite = new LinkedWebsite(14, "Archive", "https://example.com/archive", "Register index", null, false);
+        var websiteLinks = new Dictionary<int, IReadOnlyList<LinkedWebsite>>
+        {
+            [42] = [website],
+            [43] = [detailWebsite],
+        };
 
-        var page = new PlacesPageData([place, detail], thumbnails, mediaLinks);
+        var page = new PlacesPageData([place, detail], thumbnails, mediaLinks, websiteLinks);
 
         Assert.Equal(2, page.Places.Count);
         Assert.Same(place, page.Places[0]);
@@ -105,6 +125,8 @@ public class PageDataTests
         Assert.Equal([1, 2, 3], page.PrimaryThumbnails[42]);
         Assert.Same(media, Assert.Single(page.MediaLinks[42]));
         Assert.Same(detailMedia, Assert.Single(page.MediaLinks[43]));
+        Assert.Same(website, Assert.Single(page.WebsiteLinks[42]));
+        Assert.Same(detailWebsite, Assert.Single(page.WebsiteLinks[43]));
     }
 
     [Fact]
@@ -131,13 +153,18 @@ public class PageDataTests
         var place = new Place();
         var media = new MediaItem();
         var website = new Website();
+        var links = new Dictionary<int, IReadOnlyList<LinkedWebsite>>
+        {
+            [7] = [new LinkedWebsite(1, "Site", "https://example.com", null, null, false)],
+        };
 
-        var library = new LibraryData([person], [family], [place], [media], [website]);
+        var library = new LibraryData([person], [family], [place], [media], [website], links);
 
         Assert.Same(person, Assert.Single(library.People));
         Assert.Same(family, Assert.Single(library.Families));
         Assert.Same(place, Assert.Single(library.Places));
         Assert.Same(media, Assert.Single(library.Media));
         Assert.Same(website, Assert.Single(library.Websites));
+        Assert.Single(library.MediaWebsiteLinks[7]);
     }
 }
