@@ -1,9 +1,9 @@
 ﻿namespace GeneStories.Application.Abstractions;
 
 /// <summary>
-/// Extracts text from an image file.
+/// Extracts readable text from an image or PDF file.
 /// </summary>
 public interface IImageTextExtractor
 {
-    Task<string> ExtractTextAsync(string imagePath, CancellationToken cancellationToken = default);
+    Task<string> ExtractTextAsync(string filePath, CancellationToken cancellationToken = default);
 }

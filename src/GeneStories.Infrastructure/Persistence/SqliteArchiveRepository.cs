@@ -264,7 +264,7 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             .ToListAsync(cancellationToken);
 
         return links
-            .Where(link => link.MediaItem?.Type == MediaType.Image && link.MediaItem.Thumbnail is not null)
+            .Where(link => link.MediaItem?.Thumbnail is { Length: > 0 })
             .GroupBy(link => link.TargetId)
             .ToDictionary(group => group.Key, group => group.First().MediaItem!.Thumbnail!);
     }

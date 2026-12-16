@@ -206,7 +206,7 @@ public sealed partial class MediaCardViewModel : ObservableObject, IDisposable
         Item = item;
         _select = select;
 
-        if (item.Type == MediaType.Image)
+        if (item.Thumbnail is { Length: > 0 })
             Thumbnail = MediaThumbnailService.Load(item.Thumbnail);
     }
 

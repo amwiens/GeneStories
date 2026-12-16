@@ -39,7 +39,8 @@ public partial class AddMediaDialogViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ValidationMessage))]
     [NotifyPropertyChangedFor(nameof(HasFile))]
     [NotifyPropertyChangedFor(nameof(FileName))]
-    [NotifyPropertyChangedFor(nameof(CanOcrImage))]
+    [NotifyPropertyChangedFor(nameof(IsPdf))]
+    [NotifyPropertyChangedFor(nameof(CanOcr))]
     [NotifyCanExecuteChangedFor(nameof(OcrImageCommand))]
     public partial string? FilePath { get; set; }
 
@@ -56,12 +57,13 @@ public partial class AddMediaDialogViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsImage))]
-    [NotifyPropertyChangedFor(nameof(CanOcrImage))]
+    [NotifyPropertyChangedFor(nameof(CanOcr))]
+    [NotifyPropertyChangedFor(nameof(OcrButtonLabel))]
     [NotifyCanExecuteChangedFor(nameof(OcrImageCommand))]
     public partial MediaTypeOption SelectedType { get; set; } = OptionLists.MediaTypes[0];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanOcrImage))]
+    [NotifyPropertyChangedFor(nameof(CanOcr))]
     [NotifyPropertyChangedFor(nameof(OcrButtonLabel))]
     [NotifyCanExecuteChangedFor(nameof(OcrImageCommand))]
     public partial bool IsOcrBusy { get; set; }
@@ -71,8 +73,9 @@ public partial class AddMediaDialogViewModel : ObservableObject
 
     public bool HasFile => !string.IsNullOrWhiteSpace(FilePath);
     public bool IsImage => SelectedType.Value == MediaType.Image;
-    public bool CanOcrImage => HasFile && IsImage && !IsOcrBusy && _imageTextExtractor is not null;
-    public string OcrButtonLabel => IsOcrBusy ? "Reading text..." : "Read text from image";
+    public bool IsPdf => HasFile && string.Equals(Path.GetExtension(FilePath), ".pdf", StringComparison.OrdinalIgnoreCase);
+    public bool CanOcr => HasFile && (IsImage || IsPdf) && !IsOcrBusy && _imageTextExtractor is not null;
+    public string OcrButtonLabel => IsOcrBusy ? "Reading text..." : IsPdf ? "Read text from PDF" : "Read text from image";
     public string FileName => string.IsNullOrWhiteSpace(FilePath) ? "No file selected" : Path.GetFileName(FilePath);
     public bool CanSave => HasFile && !string.IsNullOrWhiteSpace(Title);
     public string ValidationMessage
@@ -85,7 +88,7 @@ public partial class AddMediaDialogViewModel : ObservableObject
         }
     }
 
-    [RelayCommand(CanExecute = nameof(CanOcrImage))]
+    [RelayCommand(CanExecute = nameof(CanOcr))]
     private async Task OcrImageAsync()
     {
         if (_imageTextExtractor is null || string.IsNullOrWhiteSpace(FilePath))
@@ -94,12 +97,12 @@ public partial class AddMediaDialogViewModel : ObservableObject
         try
         {
             IsOcrBusy = true;
-            OcrStatus = "Reading text from the image...";
+            OcrStatus = IsPdf ? "Reading text from the PDF..." : "Reading text from the image...";
 
             var text = await _imageTextExtractor.ExtractTextAsync(FilePath);
             if (string.IsNullOrWhiteSpace(text))
             {
-                OcrStatus = "No text was found in this image.";
+                OcrStatus = IsPdf ? "No text was found in this PDF." : "No text was found in this image.";
                 return;
             }
 

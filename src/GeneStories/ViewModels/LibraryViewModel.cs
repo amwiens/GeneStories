@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -675,7 +675,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
                 Description = string.IsNullOrWhiteSpace(editor.Description) ? null : editor.Description.Trim(),
                 FilePath = storedPath,
                 Type = editor.SelectedType.Value,
-                Thumbnail = editor.SelectedType.Value == MediaType.Image
+                Thumbnail = ShouldCreateThumbnail(editor.SelectedType.Value, storedPath)
                     ? _thumbnails.Create(storedPath)
                     : null,
                 AddedUtc = DateTime.UtcNow,
@@ -714,7 +714,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         {
             var item = SelectedCard.Item;
             editorVm.ApplyTo(item);
-            item.Thumbnail = item.Type == MediaType.Image
+            item.Thumbnail = ShouldCreateThumbnail(item.Type, item.FilePath)
                 ? _thumbnails.Create(item.FilePath)
                 : null;
             await _repository.UpdateMediaAsync(item);
@@ -985,5 +985,14 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         {
             await _dialogs.ShowErrorAsync(title, ex.Message);
         }
+    }
+
+    private static bool ShouldCreateThumbnail(MediaType type, string? filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+            return false;
+
+        return type == MediaType.Image
+            || string.Equals(Path.GetExtension(filePath), ".pdf", StringComparison.OrdinalIgnoreCase);
     }
 }
