@@ -33,6 +33,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         IArchiveRepository repository,
         IThumbnailService thumbnails,
         IWebsiteMetadataService websiteMetadata,
+        IUrlLauncher urlLauncher,
         ISettingsStore settings,
         DialogService dialogs,
         ThemeService theme,
@@ -46,16 +47,20 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         _toasts = toasts;
         _events = events;
 
-        PeoplePage = new PeopleViewModel(archive, repository, dialogs, toasts, events);
-        FamiliesPage = new FamiliesViewModel(archive, repository, dialogs, toasts, events, OpenPersonFromFamilyAsync);
-        PlacesPage = new PlacesViewModel(archive, repository, dialogs, toasts, events);
+        PeoplePage = new PeopleViewModel(archive, repository, urlLauncher, dialogs, toasts, events);
+        FamiliesPage = new FamiliesViewModel(archive, repository, urlLauncher, dialogs, toasts, events, OpenPersonFromFamilyAsync);
+        PlacesPage = new PlacesViewModel(archive, repository, urlLauncher, dialogs, toasts, events);
         PlaceDetailPage = new PlaceDetailViewModel(
             () => CurrentPage = PlacesPage,
             PlacesPage.EditPlaceDetailAsync,
-            PlacesPage.DeletePlaceDetailAsync);
+            PlacesPage.DeletePlaceDetailAsync,
+            PlacesPage.GetMediaLinksFor,
+            PlacesPage.GetWebsiteLinksFor,
+            urlLauncher,
+            dialogs);
         PlacesPage.PlaceDetailRequested += PlaceDetailPage.Show;
         PlacesPage.PlaceDetailRequested += (_, _) => CurrentPage = PlaceDetailPage;
-        LibraryPage = new LibraryViewModel(archive, repository, thumbnails, websiteMetadata, dialogs, toasts, events);
+        LibraryPage = new LibraryViewModel(archive, repository, thumbnails, websiteMetadata, urlLauncher, dialogs, toasts, events);
         MediaDetailPage = new MediaDetailViewModel(LibraryPage, () => CurrentPage = LibraryPage);
         LibraryPage.DetailsRequested += () => CurrentPage = MediaDetailPage;
         LibraryPage.DetailsClosed += () => CurrentPage = LibraryPage;

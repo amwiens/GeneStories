@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:GeneStories.ViewModels"
              xmlns:models="using:GeneStories.Domain"
+             xmlns:appModels="using:GeneStories.Application.Models"
              x:Class="GeneStories.Views.PeopleView"
              x:DataType="vm:PeopleViewModel">
 
@@ -145,85 +146,217 @@
                     <Grid IsVisible="{Binding HasSelection}" RowDefinitions="*,Auto">
 
                         <ScrollViewer Grid.Row="0">
-                            <StackPanel Margin="28,26,28,22" Spacing="22" DataContext="{Binding SelectedPerson}">
+                            <StackPanel Margin="28,26,28,22" Spacing="22">
+                                <StackPanel Spacing="22" DataContext="{Binding SelectedPerson}">
 
-                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="15">
-                                    <Border Classes="avatar large" Width="58" Height="58" CornerRadius="20" ClipToBounds="True">
-                                        <Grid>
-                                            <Image Source="{Binding PrimaryMediaThumbnail, Converter={StaticResource ByteArrayToImage}}"
-                                                   Stretch="UniformToFill"
-                                                   IsVisible="{Binding HasPrimaryMediaThumbnail}" />
-                                            <TextBlock Text="{Binding Initials}"
-                                                       FontFamily="{DynamicResource GsDisplayFont}"
-                                                       FontSize="20"
-                                                       FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource GsAccentBrush}"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center"
-                                                       IsVisible="{Binding !HasPrimaryMediaThumbnail}" />
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="15">
+                                        <Border Classes="avatar large" Width="58" Height="58" CornerRadius="20" ClipToBounds="True">
+                                            <Grid>
+                                                <Image Source="{Binding PrimaryMediaThumbnail, Converter={StaticResource ByteArrayToImage}}"
+                                                       Stretch="UniformToFill"
+                                                       IsVisible="{Binding HasPrimaryMediaThumbnail}" />
+                                                <TextBlock Text="{Binding Initials}"
+                                                           FontFamily="{DynamicResource GsDisplayFont}"
+                                                           FontSize="20"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource GsAccentBrush}"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center"
+                                                           IsVisible="{Binding !HasPrimaryMediaThumbnail}" />
+                                            </Grid>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                            <TextBlock Classes="eyebrow" Text="PERSON RECORD" />
+                                            <TextBlock Classes="h2" Text="{Binding FullName}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="caption" Text="{Binding Lifespan}" />
+                                        </StackPanel>
+                                        <Border Grid.Column="2" Classes="chip" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                                <Path Classes="icon small" Data="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z M12 16v-4 M12 8h.01" />
+                                                <TextBlock Classes="caption" FontSize="10.5" Text="{Binding SexLabel}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+
+                                    <Border Classes="divider" />
+
+                                    <StackPanel Spacing="12">
+                                        <TextBlock Classes="section-label" Text="NAME" />
+                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                            <StackPanel Spacing="4">
+                                                <TextBlock Classes="field-label" Text="Given name" />
+                                                <TextBlock Classes="body" Text="{Binding GivenName}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Spacing="4">
+                                                <TextBlock Classes="field-label" Text="Surname" />
+                                                <TextBlock Classes="body" Text="{Binding Surname}" TextWrapping="Wrap" />
+                                            </StackPanel>
                                         </Grid>
-                                    </Border>
-                                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                                        <TextBlock Classes="eyebrow" Text="PERSON RECORD" />
-                                        <TextBlock Classes="h2" Text="{Binding FullName}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Classes="caption" Text="{Binding Lifespan}" />
+                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                            <StackPanel Spacing="4">
+                                                <TextBlock Classes="field-label" Text="Known as" />
+                                                <TextBlock Classes="body" Text="{Binding Nickname, TargetNullValue=�}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Spacing="4">
+                                                <TextBlock Classes="field-label" Text="Sex" />
+                                                <TextBlock Classes="body" Text="{Binding SexLabel}" />
+                                            </StackPanel>
+                                        </Grid>
                                     </StackPanel>
-                                    <Border Grid.Column="2" Classes="chip" VerticalAlignment="Center">
-                                        <StackPanel Orientation="Horizontal" Spacing="7">
-                                            <Path Classes="icon small" Data="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z M12 16v-4 M12 8h.01" />
-                                            <TextBlock Classes="caption" FontSize="10.5" Text="{Binding SexLabel}" />
-                                        </StackPanel>
+
+                                    <StackPanel Spacing="12">
+                                        <TextBlock Classes="section-label" Text="LIFE &amp; PLACES" />
+                                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
+                                            <StackPanel Spacing="4">
+                                                <TextBlock Classes="field-label" Text="Born" />
+                                                <TextBlock Classes="body" Text="{Binding BirthDate, TargetNullValue=Not recorded}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Spacing="4">
+                                                <TextBlock Classes="field-label" Text="Birthplace" />
+                                                <TextBlock Classes="body" Text="{Binding BirthPlace.Name, FallbackValue=Not recorded, TargetNullValue=Not recorded}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Row="1" Spacing="4">
+                                                <TextBlock Classes="field-label" Text="Died" />
+                                                <TextBlock Classes="body" Text="{Binding DeathDate, TargetNullValue=�}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
+                                                <TextBlock Classes="field-label" Text="Place of death" />
+                                                <TextBlock Classes="body" Text="{Binding DeathPlace.Name, FallbackValue=Not recorded, TargetNullValue=Not recorded}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Classes="section-label" Text="LINKED MEDIA" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Classes="caption"
+                                                   Text="{Binding PersonMediaSummary}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+
+                                    <ItemsControl ItemsSource="{Binding PersonMedia}" IsVisible="{Binding HasPersonMedia}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Spacing="8" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="appModels:LinkedMediaItem">
+                                                <Border Classes="inset" Padding="10">
+                                                    <Grid ColumnDefinitions="52,*" ColumnSpacing="12">
+                                                        <Border Width="52"
+                                                                Height="52"
+                                                                CornerRadius="12"
+                                                                ClipToBounds="True"
+                                                                Background="{DynamicResource GsSurfaceAltBrush}">
+                                                            <Grid>
+                                                                <Image Source="{Binding Thumbnail, Converter={StaticResource ByteArrayToImage}}"
+                                                                       Stretch="UniformToFill"
+                                                                       IsVisible="{Binding HasThumbnail}" />
+                                                                <Path Classes="icon accent"
+                                                                      Data="M3 3h18v18H3z M21 15l-5-5L5 21"
+                                                                      Width="22"
+                                                                      Height="22"
+                                                                      HorizontalAlignment="Center"
+                                                                      VerticalAlignment="Center"
+                                                                      IsVisible="{Binding !HasThumbnail}" />
+                                                            </Grid>
+                                                        </Border>
+                                                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding DisplayLabel}"
+                                                                       FontSize="12.5"
+                                                                       FontWeight="SemiBold"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       ToolTip.Tip="{Binding DisplayLabel}" />
+                                                            <TextBlock Text="{Binding DateLabel}"
+                                                                       Classes="caption"
+                                                                       FontSize="10.5"
+                                                                       IsVisible="{Binding HasDateText}" />
+                                                            <TextBlock Text="{Binding TypeLabel}"
+                                                                       Classes="caption"
+                                                                       FontSize="10" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <Border Classes="inset" Padding="12" IsVisible="{Binding !HasPersonMedia}">
+                                        <TextBlock Classes="caption"
+                                                   Text="No media is linked to this person yet."
+                                                   TextWrapping="Wrap" />
                                     </Border>
-                                </Grid>
-
-                                <Border Classes="divider" />
-
-                                <StackPanel Spacing="12">
-                                    <TextBlock Classes="section-label" Text="NAME" />
-                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                                        <StackPanel Spacing="4">
-                                            <TextBlock Classes="field-label" Text="Given name" />
-                                            <TextBlock Classes="body" Text="{Binding GivenName}" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock Classes="field-label" Text="Surname" />
-                                            <TextBlock Classes="body" Text="{Binding Surname}" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </Grid>
-                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                                        <StackPanel Spacing="4">
-                                            <TextBlock Classes="field-label" Text="Known as" />
-                                            <TextBlock Classes="body" Text="{Binding Nickname, TargetNullValue=�}" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock Classes="field-label" Text="Sex" />
-                                            <TextBlock Classes="body" Text="{Binding SexLabel}" />
-                                        </StackPanel>
-                                    </Grid>
                                 </StackPanel>
 
                                 <StackPanel Spacing="12">
-                                    <TextBlock Classes="section-label" Text="LIFE &amp; PLACES" />
-                                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
-                                        <StackPanel Spacing="4">
-                                            <TextBlock Classes="field-label" Text="Born" />
-                                            <TextBlock Classes="body" Text="{Binding BirthDate, TargetNullValue=Not recorded}" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock Classes="field-label" Text="Birthplace" />
-                                            <TextBlock Classes="body" Text="{Binding BirthPlace.Name, FallbackValue=Not recorded, TargetNullValue=Not recorded}" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Row="1" Spacing="4">
-                                            <TextBlock Classes="field-label" Text="Died" />
-                                            <TextBlock Classes="body" Text="{Binding DeathDate, TargetNullValue=�}" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
-                                            <TextBlock Classes="field-label" Text="Place of death" />
-                                            <TextBlock Classes="body" Text="{Binding DeathPlace.Name, FallbackValue=Not recorded, TargetNullValue=Not recorded}" TextWrapping="Wrap" />
-                                        </StackPanel>
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Classes="section-label" Text="WEBSITES" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Classes="caption"
+                                                   Text="{Binding WebsiteLinkSummary}"
+                                                   VerticalAlignment="Center" />
                                     </Grid>
-                                </StackPanel>
 
+                                    <ItemsControl ItemsSource="{Binding WebsiteLinks}" IsVisible="{Binding HasWebsiteLinks}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Spacing="8" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:LinkedWebsiteViewModel">
+                                                <Button Classes="ghost"
+                                                        Padding="0"
+                                                        HorizontalAlignment="Stretch"
+                                                        HorizontalContentAlignment="Stretch"
+                                                        Command="{Binding OpenCommand}"
+                                                        ToolTip.Tip="Open website">
+                                                    <Border Classes="inset" Padding="10">
+                                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                                            <Border Width="38"
+                                                                    Height="38"
+                                                                    CornerRadius="12"
+                                                                    Background="{DynamicResource GsAccentSoftBrush}">
+                                                                <Path Classes="icon small accent"
+                                                                      Data="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                                                            </Border>
+                                                            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding DisplayName}"
+                                                                           FontSize="12.5"
+                                                                           FontWeight="SemiBold"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           ToolTip.Tip="{Binding DisplayName}" />
+                                                                <TextBlock Text="{Binding Url}"
+                                                                           Classes="caption"
+                                                                           FontSize="10.5"
+                                                                           TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock Text="{Binding CaptionLabel}"
+                                                                           Classes="caption"
+                                                                           FontSize="10"
+                                                                           IsVisible="{Binding HasCaption}"
+                                                                           TextWrapping="Wrap" />
+                                                            </StackPanel>
+                                                            <Path Grid.Column="2"
+                                                                  Classes="icon small"
+                                                                  Data="M14 3h7v7 M10 14 21 3 M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
+                                                                  Opacity="0.55"
+                                                                  VerticalAlignment="Center" />
+                                                        </Grid>
+                                                    </Border>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <Border Classes="inset" Padding="12" IsVisible="{Binding !HasWebsiteLinks}">
+                                        <TextBlock Classes="caption"
+                                                   Text="No websites are linked to this person yet."
+                                                   TextWrapping="Wrap" />
+                                    </Border>
+                                </StackPanel>
                             </StackPanel>
                         </ScrollViewer>
 

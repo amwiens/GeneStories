@@ -20,6 +20,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
     private readonly IArchiveRepository _repository;
     private readonly IThumbnailService _thumbnails;
     private readonly IWebsiteMetadataService _websiteMetadata;
+    private readonly IUrlLauncher _urlLauncher;
     private readonly DialogService _dialogs;
     private readonly ToastService _toasts;
     private readonly ArchiveEvents _events;
@@ -30,6 +31,8 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
     private List<FamilyOption> _familyTargets = new() { FamilyOption.None };
     private List<PlaceOption> _placeTargets = new() { PlaceOption.None };
     private List<PlaceOption> _placeDetailTargets = new() { PlaceOption.None };
+    private List<MediaOption> _mediaTargets = new() { MediaOption.None };
+    private Dictionary<int, IReadOnlyList<LinkedWebsite>> _mediaWebsiteLinks = new();
     private int? _selectedMediaId;
     private int? _selectedWebsiteId;
     private bool _isDetailsOpen;
@@ -39,6 +42,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         IArchiveRepository repository,
         IThumbnailService thumbnails,
         IWebsiteMetadataService websiteMetadata,
+        IUrlLauncher urlLauncher,
         DialogService dialogs,
         ToastService toasts,
         ArchiveEvents events)
@@ -47,6 +51,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         _repository = repository;
         _thumbnails = thumbnails;
         _websiteMetadata = websiteMetadata;
+        _urlLauncher = urlLauncher;
         _dialogs = dialogs;
         _toasts = toasts;
         _events = events;
@@ -104,6 +109,14 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
     [ObservableProperty]
     public partial string SelectedMediaHeader { get; set; } = "Library";
 
+    public ObservableCollection<LinkedWebsiteViewModel> WebsiteLinks { get; } = new();
+
+    [ObservableProperty]
+    public partial bool HasWebsiteLinks { get; set; }
+
+    [ObservableProperty]
+    public partial string WebsiteLinkSummary { get; set; } = "No websites";
+
     public bool HasSelection => SelectedCard is not null && Editor is not null;
 
     public async Task LoadAsync()
@@ -131,6 +144,8 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
             _familyTargets = OptionLists.BuildFamilyOptions(data.Families);
             _placeTargets = OptionLists.BuildPlaceOptions(data.Places);
             _placeDetailTargets = OptionLists.BuildPlaceDetailOptions(data.Places);
+            _mediaTargets = OptionLists.BuildMediaOptions(data.Media);
+            _mediaWebsiteLinks = new Dictionary<int, IReadOnlyList<LinkedWebsite>>(data.MediaWebsiteLinks);
 
             foreach (var item in data.Media)
                 _allCards.Add(new MediaCardViewModel(item, SelectCard));
@@ -156,6 +171,8 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
 
             if (SelectedCard is null && Cards.Count > 0)
                 SelectedCard = Cards[0];
+
+            RefreshWebsiteLinks();
         }
         finally
         {
@@ -178,6 +195,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         {
             _selectedMediaId = null;
             Editor = null;
+            RefreshWebsiteLinks();
             return;
         }
 
@@ -197,6 +215,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         editor.SelectedPlace = _placeTargets[0];
         Editor = editor;
         SelectedMediaHeader = value.Title;
+        RefreshWebsiteLinks();
     }
 
     private void SelectCard(MediaCardViewModel card) => SelectedCard = card;
@@ -277,6 +296,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
             FamilyTargets = _familyTargets,
             PlaceTargets = _placeTargets,
             PlaceDetailTargets = _placeDetailTargets,
+            MediaTargets = _mediaTargets,
         };
         WebsiteEditor = editor;
         _selectedWebsiteId = website.Id;
@@ -421,7 +441,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
             return;
         if (!editor.CanAttach)
         {
-            _toasts.Error("Choose a record to link", "Select the person, family or place this website belongs to.");
+            _toasts.Error("Choose a record to link", "Select the record this website belongs to.");
             return;
         }
 
@@ -447,6 +467,10 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
             case "placeDetail":
                 attachment.LinkType = MediaLinkType.Place;
                 attachment.TargetId = editor.SelectedPlaceDetail.Value!.Id;
+                break;
+            case "media":
+                attachment.LinkType = MediaLinkType.Media;
+                attachment.TargetId = editor.SelectedMedia.Value!.Id;
                 break;
         }
 
@@ -491,12 +515,42 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
     [RelayCommand]
     private async Task OpenWebsiteUrlAsync()
     {
-        if (WebsiteEditor is null || !Uri.TryCreate(WebsiteEditor.Url, UriKind.Absolute, out var uri))
+        if (WebsiteEditor is null)
             return;
         try
         {
-            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
-            await Task.CompletedTask;
+            await _urlLauncher.OpenAsync(WebsiteEditor.Url);
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync("Could not open website", ex.Message);
+        }
+    }
+
+    private void RefreshWebsiteLinks()
+    {
+        var links = SelectedCard is { } card && _mediaWebsiteLinks.TryGetValue(card.Id, out var websites)
+            ? websites
+            : Array.Empty<LinkedWebsite>();
+
+        WebsiteLinks.Clear();
+        foreach (var link in links)
+            WebsiteLinks.Add(new LinkedWebsiteViewModel(link, OpenWebsiteLinkAsync));
+
+        HasWebsiteLinks = WebsiteLinks.Count > 0;
+        WebsiteLinkSummary = WebsiteLinks.Count switch
+        {
+            0 => "No websites",
+            1 => "1 website",
+            _ => $"{WebsiteLinks.Count} websites",
+        };
+    }
+
+    private async Task OpenWebsiteLinkAsync(LinkedWebsiteViewModel link)
+    {
+        try
+        {
+            await _urlLauncher.OpenAsync(link.Url);
         }
         catch (Exception ex)
         {

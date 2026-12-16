@@ -20,7 +20,9 @@ public sealed record DashboardData(
 public sealed record PeoplePageData(
     IReadOnlyList<Person> People,
     IReadOnlyList<Place> Places,
-    IReadOnlyDictionary<int, byte[]> PrimaryThumbnails);
+    IReadOnlyDictionary<int, byte[]> PrimaryThumbnails,
+    IReadOnlyDictionary<int, IReadOnlyList<LinkedMediaItem>> MediaLinks,
+    IReadOnlyDictionary<int, IReadOnlyList<LinkedWebsite>> WebsiteLinks);
 
 /// <summary>
 /// Everything the families page needs for a single render.
@@ -30,14 +32,18 @@ public sealed record FamiliesPageData(
     IReadOnlyList<Person> People,
     IReadOnlyList<Place> Places,
     IReadOnlyDictionary<int, byte[]> FamilyThumbnails,
-    IReadOnlyDictionary<int, byte[]> PersonThumbnails);
+    IReadOnlyDictionary<int, byte[]> PersonThumbnails,
+    IReadOnlyDictionary<int, IReadOnlyList<LinkedMediaItem>> MediaLinks,
+    IReadOnlyDictionary<int, IReadOnlyList<LinkedWebsite>> WebsiteLinks);
 
 /// <summary>
 /// Everything the places page needs for a single render.
 /// </summary>
 public sealed record PlacesPageData(
     IReadOnlyList<Place> Places,
-    IReadOnlyDictionary<int, byte[]> PrimaryThumbnails);
+    IReadOnlyDictionary<int, byte[]> PrimaryThumbnails,
+    IReadOnlyDictionary<int, IReadOnlyList<LinkedMediaItem>> MediaLinks,
+    IReadOnlyDictionary<int, IReadOnlyList<LinkedWebsite>> WebsiteLinks);
 
 /// <summary>
 /// Everything the library page needs for a single render.
@@ -47,4 +53,5 @@ public sealed record LibraryData(
     IReadOnlyList<Family> Families,
     IReadOnlyList<Place> Places,
     IReadOnlyList<MediaItem> Media,
-    IReadOnlyList<Website> Websites);
+    IReadOnlyList<Website> Websites,
+    IReadOnlyDictionary<int, IReadOnlyList<LinkedWebsite>> MediaWebsiteLinks);

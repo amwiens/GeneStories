@@ -175,6 +175,304 @@ public class SqliteArchiveRepositoryTests
     }
 
     [Fact]
+    public async Task GetPeoplePageAsync_ReturnsLinkedMediaWithCaptionAndDate()
+    {
+        await using var archive = await TestArchive.CreateAsync();
+
+        var personId = await archive.Repository.SavePersonAsync(new Person
+        {
+            GivenName = "Arthur",
+            Surname = "Ashford",
+        });
+        var firstMediaId = await archive.Repository.AddMediaAsync(new MediaItem
+        {
+            Title = "Wedding portrait",
+            FilePath = "photos/wedding.jpg",
+            Type = MediaType.Image,
+            DateText = "12 Jun 1902",
+            Thumbnail = [1, 2, 3],
+            AddedUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+        });
+        var secondMediaId = await archive.Repository.AddMediaAsync(new MediaItem
+        {
+            Title = "Birth certificate",
+            FilePath = "photos/birth.png",
+            Type = MediaType.Document,
+            DateText = "14 Feb 1878",
+            AddedUtc = new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc),
+        });
+
+        await archive.Repository.AddAttachmentAsync(new MediaAttachment
+        {
+            MediaItemId = firstMediaId,
+            LinkType = MediaLinkType.Person,
+            TargetId = personId,
+            Caption = "On their wedding day",
+        });
+        await archive.Repository.AddAttachmentAsync(new MediaAttachment
+        {
+            MediaItemId = secondMediaId,
+            LinkType = MediaLinkType.Person,
+            TargetId = personId,
+        });
+
+        var page = await archive.Repository.GetPeoplePageAsync();
+        var media = page.MediaLinks[personId];
+
+        Assert.Equal(2, media.Count);
+        Assert.Equal(firstMediaId, media[0].MediaItemId);
+        Assert.Equal("On their wedding day", media[0].DisplayLabel);
+        Assert.Equal("12 Jun 1902", media[0].DateLabel);
+        Assert.Equal([1, 2, 3], media[0].Thumbnail);
+        Assert.Equal(secondMediaId, media[1].MediaItemId);
+        Assert.Equal("Birth certificate", media[1].DisplayLabel);
+        Assert.Equal("14 Feb 1878", media[1].DateLabel);
+    }
+
+    [Fact]
+    public async Task GetFamiliesPageAsync_ReturnsLinkedMediaWithCaptionAndDate()
+    {
+        await using var archive = await TestArchive.CreateAsync();
+
+        var familyId = await archive.Repository.SaveFamilyAsync(
+            new Family { MarriageDate = "1902" },
+            Array.Empty<FamilyChildLink>());
+        var firstMediaId = await archive.Repository.AddMediaAsync(new MediaItem
+        {
+            Title = "Wedding portrait",
+            FilePath = "photos/wedding.jpg",
+            Type = MediaType.Image,
+            DateText = "12 Jun 1902",
+            Thumbnail = [1, 2, 3],
+            AddedUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+        });
+        var secondMediaId = await archive.Repository.AddMediaAsync(new MediaItem
+        {
+            Title = "Birth certificate",
+            FilePath = "photos/birth.png",
+            Type = MediaType.Document,
+            DateText = "14 Feb 1878",
+            AddedUtc = new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc),
+        });
+
+        await archive.Repository.AddAttachmentAsync(new MediaAttachment
+        {
+            MediaItemId = firstMediaId,
+            LinkType = MediaLinkType.Family,
+            TargetId = familyId,
+            Caption = "On their wedding day",
+        });
+        await archive.Repository.AddAttachmentAsync(new MediaAttachment
+        {
+            MediaItemId = secondMediaId,
+            LinkType = MediaLinkType.Family,
+            TargetId = familyId,
+        });
+
+        var page = await archive.Repository.GetFamiliesPageAsync();
+        var media = page.MediaLinks[familyId];
+
+        Assert.Equal(2, media.Count);
+        Assert.Equal(firstMediaId, media[0].MediaItemId);
+        Assert.Equal("On their wedding day", media[0].DisplayLabel);
+        Assert.Equal("12 Jun 1902", media[0].DateLabel);
+        Assert.Equal([1, 2, 3], media[0].Thumbnail);
+        Assert.Equal(secondMediaId, media[1].MediaItemId);
+        Assert.Equal("Birth certificate", media[1].DisplayLabel);
+        Assert.Equal("14 Feb 1878", media[1].DateLabel);
+    }
+
+    [Fact]
+    public async Task GetPlacesPageAsync_ReturnsLinkedMediaForPlacesAndDetails()
+    {
+        await using var archive = await TestArchive.CreateAsync();
+
+        var placeId = await archive.Repository.SavePlaceAsync(new Place
+        {
+            Name = "Ashford",
+            Type = PlaceType.Town,
+        });
+        var detailId = await archive.Repository.SavePlaceAsync(new Place
+        {
+            Name = "St Mary's",
+            Type = PlaceType.Parish,
+            OwnerPlaceId = placeId,
+        });
+        var squareMediaId = await archive.Repository.AddMediaAsync(new MediaItem
+        {
+            Title = "Village square",
+            FilePath = "photos/square.jpg",
+            Type = MediaType.Image,
+            DateText = "1908",
+            Thumbnail = [1, 2, 3],
+            AddedUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+        });
+        var registerMediaId = await archive.Repository.AddMediaAsync(new MediaItem
+        {
+            Title = "Church register",
+            FilePath = "photos/register.png",
+            Type = MediaType.Document,
+            DateText = "1881",
+            AddedUtc = new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc),
+        });
+
+        await archive.Repository.AddAttachmentAsync(new MediaAttachment
+        {
+            MediaItemId = squareMediaId,
+            LinkType = MediaLinkType.Place,
+            TargetId = placeId,
+            Caption = "The market before the war",
+        });
+        await archive.Repository.AddAttachmentAsync(new MediaAttachment
+        {
+            MediaItemId = registerMediaId,
+            LinkType = MediaLinkType.Place,
+            TargetId = detailId,
+        });
+
+        var page = await archive.Repository.GetPlacesPageAsync();
+
+        var placeMedia = Assert.Single(page.MediaLinks[placeId]);
+        Assert.Equal(squareMediaId, placeMedia.MediaItemId);
+        Assert.Equal("The market before the war", placeMedia.DisplayLabel);
+        Assert.Equal("1908", placeMedia.DateLabel);
+        Assert.Equal([1, 2, 3], placeMedia.Thumbnail);
+
+        var detailMedia = Assert.Single(page.MediaLinks[detailId]);
+        Assert.Equal(registerMediaId, detailMedia.MediaItemId);
+        Assert.Equal("Church register", detailMedia.DisplayLabel);
+        Assert.Equal("1881", detailMedia.DateLabel);
+    }
+
+    [Fact]
+    public async Task GetPeoplePageAsync_ReturnsWebsiteLinksByPerson()
+    {
+        await using var archive = await TestArchive.CreateAsync();
+
+        var personId = await archive.Repository.SavePersonAsync(new Person
+        {
+            GivenName = "Arthur",
+            Surname = "Ashford",
+        });
+        var siteId = await archive.Repository.AddWebsiteAsync(new Website
+        {
+            Name = "Family site",
+            Url = "https://example.com/family",
+            PostDate = "1902",
+        });
+        var subPageId = await archive.Repository.AddWebsiteAsync(new Website
+        {
+            Name = "Story page",
+            Url = "https://example.com/family/story",
+            OwnerSiteId = siteId,
+        });
+
+        Assert.True(await archive.Repository.AddWebsiteAttachmentAsync(new WebsiteAttachment
+        {
+            WebsiteId = siteId,
+            LinkType = MediaLinkType.Person,
+            TargetId = personId,
+            Caption = "Main family page",
+        }));
+        Assert.True(await archive.Repository.AddWebsiteAttachmentAsync(new WebsiteAttachment
+        {
+            WebsiteId = subPageId,
+            LinkType = MediaLinkType.Person,
+            TargetId = personId,
+        }));
+
+        var page = await archive.Repository.GetPeoplePageAsync();
+        var links = page.WebsiteLinks[personId];
+
+        Assert.Equal(2, links.Count);
+        Assert.Equal(siteId, links[0].WebsiteId);
+        Assert.Equal("Family site", links[0].DisplayName);
+        Assert.Equal("Main family page", links[0].CaptionLabel);
+        Assert.Equal("1902", links[0].PostDateLabel);
+        Assert.False(links[0].IsSubPage);
+        Assert.Equal(subPageId, links[1].WebsiteId);
+        Assert.Equal("Story page", links[1].DisplayName);
+        Assert.Equal("No note", links[1].CaptionLabel);
+        Assert.True(links[1].IsSubPage);
+    }
+
+    [Fact]
+    public async Task GetFamiliesPageAsync_ReturnsWebsiteLinksByFamily()
+    {
+        await using var archive = await TestArchive.CreateAsync();
+
+        var familyId = await archive.Repository.SaveFamilyAsync(
+            new Family { MarriageDate = "1902" },
+            Array.Empty<FamilyChildLink>());
+        var websiteId = await archive.Repository.AddWebsiteAsync(new Website
+        {
+            Url = "https://example.com/wedding",
+        });
+
+        Assert.True(await archive.Repository.AddWebsiteAttachmentAsync(new WebsiteAttachment
+        {
+            WebsiteId = websiteId,
+            LinkType = MediaLinkType.Family,
+            TargetId = familyId,
+            Caption = "Wedding announcement",
+        }));
+
+        var page = await archive.Repository.GetFamiliesPageAsync();
+        var link = Assert.Single(page.WebsiteLinks[familyId]);
+
+        Assert.Equal(websiteId, link.WebsiteId);
+        Assert.Equal("https://example.com/wedding", link.DisplayName);
+        Assert.Equal("Wedding announcement", link.CaptionLabel);
+        Assert.Equal("Website", link.KindLabel);
+    }
+
+    [Fact]
+    public async Task GetPlacesPageAsync_ReturnsWebsiteLinksForPlacesAndDetails()
+    {
+        await using var archive = await TestArchive.CreateAsync();
+
+        var placeId = await archive.Repository.SavePlaceAsync(new Place
+        {
+            Name = "Ashford",
+            Type = PlaceType.Town,
+        });
+        var detailId = await archive.Repository.SavePlaceAsync(new Place
+        {
+            Name = "St Mary's",
+            Type = PlaceType.Parish,
+            OwnerPlaceId = placeId,
+        });
+        var townWebsiteId = await archive.Repository.AddWebsiteAsync(new Website
+        {
+            Name = "Town council",
+            Url = "https://example.com/ashford",
+        });
+        var parishWebsiteId = await archive.Repository.AddWebsiteAsync(new Website
+        {
+            Name = "Parish site",
+            Url = "https://example.com/stmarys",
+        });
+
+        Assert.True(await archive.Repository.AddWebsiteAttachmentAsync(new WebsiteAttachment
+        {
+            WebsiteId = townWebsiteId,
+            LinkType = MediaLinkType.Place,
+            TargetId = placeId,
+        }));
+        Assert.True(await archive.Repository.AddWebsiteAttachmentAsync(new WebsiteAttachment
+        {
+            WebsiteId = parishWebsiteId,
+            LinkType = MediaLinkType.Place,
+            TargetId = detailId,
+        }));
+
+        var page = await archive.Repository.GetPlacesPageAsync();
+
+        Assert.Equal(townWebsiteId, Assert.Single(page.WebsiteLinks[placeId]).WebsiteId);
+        Assert.Equal(parishWebsiteId, Assert.Single(page.WebsiteLinks[detailId]).WebsiteId);
+    }
+
+    [Fact]
     public async Task AddAttachmentAsync_ReportsDuplicateLinks()
     {
         await using var archive = await TestArchive.CreateAsync();

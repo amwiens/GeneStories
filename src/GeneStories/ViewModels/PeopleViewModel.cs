@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GeneStories.Application.Abstractions;
+using GeneStories.Application.Models;
 using GeneStories.Domain;
 using GeneStories.Services;
 
@@ -15,6 +16,7 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
 {
     private readonly IArchiveService _archive;
     private readonly IArchiveRepository _repository;
+    private readonly IUrlLauncher _urlLauncher;
     private readonly DialogService _dialogs;
     private readonly ToastService _toasts;
     private readonly ArchiveEvents _events;
@@ -22,22 +24,30 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
     private List<Person> _allPeople = new();
     private List<Place> _places = new();
     private Dictionary<int, byte[]> _primaryThumbnails = new();
+    private Dictionary<int, IReadOnlyList<LinkedMediaItem>> _mediaLinks = new();
+    private Dictionary<int, IReadOnlyList<LinkedWebsite>> _websiteLinks = new();
 
     public PeopleViewModel(
         IArchiveService archive,
         IArchiveRepository repository,
+        IUrlLauncher urlLauncher,
         DialogService dialogs,
         ToastService toasts,
         ArchiveEvents events)
     {
         _archive = archive;
         _repository = repository;
+        _urlLauncher = urlLauncher;
         _dialogs = dialogs;
         _toasts = toasts;
         _events = events;
     }
 
     public ObservableCollection<Person> People { get; } = new();
+
+    public ObservableCollection<LinkedMediaItem> PersonMedia { get; } = new();
+
+    public ObservableCollection<LinkedWebsiteViewModel> WebsiteLinks { get; } = new();
 
     [ObservableProperty]
     public partial string SearchText { get; set; } = string.Empty;
@@ -61,6 +71,18 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
     [ObservableProperty]
     public partial bool HasResults { get; set; }
 
+    [ObservableProperty]
+    public partial bool HasPersonMedia { get; set; }
+
+    [ObservableProperty]
+    public partial string PersonMediaSummary { get; set; } = "No linked media";
+
+    [ObservableProperty]
+    public partial bool HasWebsiteLinks { get; set; }
+
+    [ObservableProperty]
+    public partial string WebsiteLinkSummary { get; set; } = "No websites";
+
     public bool HasSelection => SelectedPerson is not null;
 
     public async Task LoadAsync()
@@ -76,6 +98,8 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
             _places = data.Places.ToList();
             _allPeople = data.People.ToList();
             _primaryThumbnails = new Dictionary<int, byte[]>(data.PrimaryThumbnails);
+            _mediaLinks = new Dictionary<int, IReadOnlyList<LinkedMediaItem>>(data.MediaLinks);
+            _websiteLinks = new Dictionary<int, IReadOnlyList<LinkedWebsite>>(data.WebsiteLinks);
 
             foreach (var person in _allPeople)
             {
@@ -90,6 +114,9 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
                 SelectedPerson = People.FirstOrDefault(p => p.Id == id) ?? People.FirstOrDefault();
             else if (SelectedPerson is null && People.Count > 0)
                 SelectedPerson = People[0];
+
+            RefreshPersonMedia();
+            RefreshWebsiteLinks();
         }
         finally
         {
@@ -152,6 +179,62 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
         {
             EmptyTitle = "No matches";
             EmptyMessage = $"Nobody in the archive matches \"{query}\". Try another spelling or clear the search.";
+        }
+    }
+
+    partial void OnSelectedPersonChanged(Person? value)
+    {
+        RefreshPersonMedia();
+        RefreshWebsiteLinks();
+    }
+
+    private void RefreshPersonMedia()
+    {
+        var links = SelectedPerson is { } person && _mediaLinks.TryGetValue(person.Id, out var media)
+            ? media
+            : Array.Empty<LinkedMediaItem>();
+
+        PersonMedia.Clear();
+        foreach (var link in links)
+            PersonMedia.Add(link);
+
+        HasPersonMedia = PersonMedia.Count > 0;
+        PersonMediaSummary = PersonMedia.Count switch
+        {
+            0 => "No linked media",
+            1 => "1 item",
+            _ => $"{PersonMedia.Count} items",
+        };
+    }
+
+    private void RefreshWebsiteLinks()
+    {
+        var links = SelectedPerson is { } person && _websiteLinks.TryGetValue(person.Id, out var websites)
+            ? websites
+            : Array.Empty<LinkedWebsite>();
+
+        WebsiteLinks.Clear();
+        foreach (var link in links)
+            WebsiteLinks.Add(new LinkedWebsiteViewModel(link, OpenWebsiteLinkAsync));
+
+        HasWebsiteLinks = WebsiteLinks.Count > 0;
+        WebsiteLinkSummary = WebsiteLinks.Count switch
+        {
+            0 => "No websites",
+            1 => "1 website",
+            _ => $"{WebsiteLinks.Count} websites",
+        };
+    }
+
+    private async Task OpenWebsiteLinkAsync(LinkedWebsiteViewModel link)
+    {
+        try
+        {
+            await _urlLauncher.OpenAsync(link.Url);
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync("Could not open website", ex.Message);
         }
     }
 

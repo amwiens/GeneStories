@@ -24,6 +24,7 @@ public class MediaAttachment
         MediaLinkType.Person => "Person",
         MediaLinkType.Family => "Family",
         MediaLinkType.Place => "Place",
+        MediaLinkType.Media => "Media",
         _ => "Unlinked",
     };
 }

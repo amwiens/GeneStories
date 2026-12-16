@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:GeneStories.ViewModels"
              xmlns:models="using:GeneStories.Domain"
+             xmlns:appModels="using:GeneStories.Application.Models"
              x:Class="GeneStories.Views.FamiliesView"
              x:DataType="vm:FamiliesViewModel">
 
@@ -138,198 +139,331 @@
                     <Grid IsVisible="{Binding HasSelection}" RowDefinitions="*,Auto">
 
                         <ScrollViewer Grid.Row="0">
-                            <StackPanel Margin="28,26,28,22" Spacing="22" DataContext="{Binding SelectedFamily}">
+                            <StackPanel Margin="28,26,28,22" Spacing="22">
+                                <StackPanel Spacing="22" DataContext="{Binding SelectedFamily}">
 
-                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="15">
-                                    <Border Classes="avatar large" Width="58" Height="58" CornerRadius="20" Background="{DynamicResource GsSageSoftBrush}" ClipToBounds="True">
-                                        <Grid>
-                                            <Image Source="{Binding PrimaryMediaThumbnail, Converter={StaticResource ByteArrayToImage}}"
-                                                   Stretch="UniformToFill"
-                                                   IsVisible="{Binding HasPrimaryMediaThumbnail}" />
-                                            <TextBlock Text="{Binding Initials}"
-                                                       FontFamily="{DynamicResource GsDisplayFont}"
-                                                       FontSize="18"
-                                                       FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource GsSageBrush}"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center"
-                                                       IsVisible="{Binding !HasPrimaryMediaThumbnail}" />
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="15">
+                                        <Border Classes="avatar large" Width="58" Height="58" CornerRadius="20" Background="{DynamicResource GsSageSoftBrush}" ClipToBounds="True">
+                                            <Grid>
+                                                <Image Source="{Binding PrimaryMediaThumbnail, Converter={StaticResource ByteArrayToImage}}"
+                                                       Stretch="UniformToFill"
+                                                       IsVisible="{Binding HasPrimaryMediaThumbnail}" />
+                                                <TextBlock Text="{Binding Initials}"
+                                                           FontFamily="{DynamicResource GsDisplayFont}"
+                                                           FontSize="18"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource GsSageBrush}"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center"
+                                                           IsVisible="{Binding !HasPrimaryMediaThumbnail}" />
+                                            </Grid>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                            <TextBlock Classes="eyebrow" Text="FAMILY RECORD" />
+                                            <TextBlock Classes="h2" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="caption" Text="{Binding MarriageLabel}" />
+                                        </StackPanel>
+                                        <Border Grid.Column="2" Classes="chip" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                                <Path Classes="icon small sage" Data="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+                                                <TextBlock Classes="caption" FontSize="10.5" Text="{Binding ChildrenLabel}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+
+                                    <Border Classes="divider" />
+
+                                    <StackPanel Spacing="12">
+                                        <TextBlock Classes="section-label" Text="PARTNERS" />
+                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                            <Button Classes="ghost"
+                                                    Padding="0"
+                                                    HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Stretch"
+                                                    ToolTip.Tip="Open person page"
+                                                    Command="{Binding $parent[UserControl].((vm:FamiliesViewModel)DataContext).OpenPersonCommand}"
+                                                    CommandParameter="{Binding Partner1}">
+                                                <Border Classes="inset" Padding="12,10">
+                                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                                        <Border Width="38" Height="38" CornerRadius="13" ClipToBounds="True">
+                                                            <Grid>
+                                                                <Image Source="{Binding Partner1.PrimaryMediaThumbnail, Converter={StaticResource ByteArrayToImage}}"
+                                                                       Stretch="UniformToFill"
+                                                                       IsVisible="{Binding Partner1.HasPrimaryMediaThumbnail}" />
+                                                                <TextBlock Text="{Binding Partner1.Initials, FallbackValue=?}"
+                                                                           FontFamily="{DynamicResource GsDisplayFont}"
+                                                                           FontSize="12"
+                                                                           FontWeight="SemiBold"
+                                                                           Foreground="{DynamicResource GsAccentBrush}"
+                                                                           HorizontalAlignment="Center"
+                                                                           VerticalAlignment="Center"
+                                                                           IsVisible="{Binding !Partner1.HasPrimaryMediaThumbnail}" />
+                                                            </Grid>
+                                                        </Border>
+                                                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Partner1.FullName, FallbackValue=Not recorded, TargetNullValue=Not recorded}"
+                                                                       FontSize="13"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource GsTextPrimaryBrush}"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding Partner1.Lifespan, FallbackValue=Dates unknown, TargetNullValue=Dates unknown}"
+                                                                       Classes="caption"
+                                                                       FontSize="10.5" />
+                                                        </StackPanel>
+                                                        <Border Grid.Column="2"
+                                                                Classes="chip"
+                                                                VerticalAlignment="Center"
+                                                                IsVisible="{Binding Partner1, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                                            <TextBlock Classes="caption" FontSize="10.5" Text="Partner" />
+                                                        </Border>
+                                                    </Grid>
+                                                </Border>
+                                            </Button>
+                                            <Button Grid.Column="1"
+                                                    Classes="ghost"
+                                                    Padding="0"
+                                                    HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Stretch"
+                                                    ToolTip.Tip="Open person page"
+                                                    Command="{Binding $parent[UserControl].((vm:FamiliesViewModel)DataContext).OpenPersonCommand}"
+                                                    CommandParameter="{Binding Partner2}">
+                                                <Border Classes="inset" Padding="12,10">
+                                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                                        <Border Width="38" Height="38" CornerRadius="13" ClipToBounds="True">
+                                                            <Grid>
+                                                                <Image Source="{Binding Partner2.PrimaryMediaThumbnail, Converter={StaticResource ByteArrayToImage}}"
+                                                                       Stretch="UniformToFill"
+                                                                       IsVisible="{Binding Partner2.HasPrimaryMediaThumbnail}" />
+                                                                <TextBlock Text="{Binding Partner2.Initials, FallbackValue=?}"
+                                                                           FontFamily="{DynamicResource GsDisplayFont}"
+                                                                           FontSize="12"
+                                                                           FontWeight="SemiBold"
+                                                                           Foreground="{DynamicResource GsAccentBrush}"
+                                                                           HorizontalAlignment="Center"
+                                                                           VerticalAlignment="Center"
+                                                                           IsVisible="{Binding !Partner2.HasPrimaryMediaThumbnail}" />
+                                                            </Grid>
+                                                        </Border>
+                                                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Partner2.FullName, FallbackValue=Not recorded, TargetNullValue=Not recorded}"
+                                                                       FontSize="13"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource GsTextPrimaryBrush}"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding Partner2.Lifespan, FallbackValue=Dates unknown, TargetNullValue=Dates unknown}"
+                                                                       Classes="caption"
+                                                                       FontSize="10.5" />
+                                                        </StackPanel>
+                                                        <Border Grid.Column="2"
+                                                                Classes="chip"
+                                                                VerticalAlignment="Center"
+                                                                IsVisible="{Binding Partner2, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                                            <TextBlock Classes="caption" FontSize="10.5" Text="Partner" />
+                                                        </Border>
+                                                    </Grid>
+                                                </Border>
+                                            </Button>
                                         </Grid>
-                                    </Border>
-                                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                                        <TextBlock Classes="eyebrow" Text="FAMILY RECORD" />
-                                        <TextBlock Classes="h2" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Classes="caption" Text="{Binding MarriageLabel}" />
                                     </StackPanel>
-                                    <Border Grid.Column="2" Classes="chip" VerticalAlignment="Center">
-                                        <StackPanel Orientation="Horizontal" Spacing="7">
-                                            <Path Classes="icon small sage" Data="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-                                            <TextBlock Classes="caption" FontSize="10.5" Text="{Binding ChildrenLabel}" />
+
+                                    <StackPanel Spacing="12">
+                                        <TextBlock Classes="section-label" Text="MARRIAGE" />
+                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                            <StackPanel Spacing="4">
+                                                <TextBlock Classes="field-label" Text="Marriage date" />
+                                                <TextBlock Classes="body" Text="{Binding MarriageDate, TargetNullValue=Not recorded}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Spacing="4">
+                                                <TextBlock Classes="field-label" Text="Marriage place" />
+                                                <TextBlock Classes="body" Text="{Binding MarriagePlace.Name, FallbackValue=Not recorded, TargetNullValue=Not recorded}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="12">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock Classes="section-label" Text="CHILDREN" />
+                                            <TextBlock Classes="caption" Text="{Binding ChildrenLabel}" />
                                         </StackPanel>
-                                    </Border>
-                                </Grid>
 
-                                <Border Classes="divider" />
+                                        <ItemsControl ItemsSource="{Binding Children}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="models:FamilyChild">
+                                                    <Button Classes="ghost"
+                                                            Padding="0"
+                                                            Margin="0,0,0,8"
+                                                            HorizontalAlignment="Stretch"
+                                                            HorizontalContentAlignment="Stretch"
+                                                            ToolTip.Tip="Open person page"
+                                                            Command="{Binding $parent[UserControl].((vm:FamiliesViewModel)DataContext).OpenPersonCommand}"
+                                                            CommandParameter="{Binding Child}">
+                                                        <Border Classes="inset" Padding="12,10">
+                                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                                                <Border Width="38" Height="38" CornerRadius="13" ClipToBounds="True">
+                                                                    <Grid>
+                                                                        <Image Source="{Binding Child.PrimaryMediaThumbnail, Converter={StaticResource ByteArrayToImage}}"
+                                                                               Stretch="UniformToFill"
+                                                                               IsVisible="{Binding Child.HasPrimaryMediaThumbnail}" />
+                                                                        <TextBlock Text="{Binding Child.Initials, FallbackValue=?}"
+                                                                                   FontFamily="{DynamicResource GsDisplayFont}"
+                                                                                   FontSize="12"
+                                                                                   FontWeight="SemiBold"
+                                                                                   Foreground="{DynamicResource GsAccentBrush}"
+                                                                                   HorizontalAlignment="Center"
+                                                                                   VerticalAlignment="Center"
+                                                                                   IsVisible="{Binding !Child.HasPrimaryMediaThumbnail}" />
+                                                                    </Grid>
+                                                                </Border>
+                                                                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding ChildName}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource GsTextPrimaryBrush}" />
+                                                                    <TextBlock Text="{Binding Child.Lifespan, FallbackValue=Dates unknown, TargetNullValue=Dates unknown}" Classes="caption" FontSize="10.5" />
+                                                                </StackPanel>
+                                                                <Border Grid.Column="2" Classes="chip" VerticalAlignment="Center">
+                                                                    <TextBlock Classes="caption" FontSize="10.5" Text="{Binding RelationshipLabel}" />
+                                                                </Border>
+                                                            </Grid>
+                                                        </Border>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
 
-                                <StackPanel Spacing="12">
-                                    <TextBlock Classes="section-label" Text="PARTNERS" />
-                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                                        <Button Classes="ghost"
-                                                Padding="0"
-                                                HorizontalAlignment="Stretch"
-                                                HorizontalContentAlignment="Stretch"
-                                                ToolTip.Tip="Open person page"
-                                                Command="{Binding $parent[UserControl].((vm:FamiliesViewModel)DataContext).OpenPersonCommand}"
-                                                CommandParameter="{Binding Partner1}">
-                                            <Border Classes="inset" Padding="12,10">
-                                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                                                    <Border Width="38" Height="38" CornerRadius="13" ClipToBounds="True">
-                                                        <Grid>
-                                                            <Image Source="{Binding Partner1.PrimaryMediaThumbnail, Converter={StaticResource ByteArrayToImage}}"
-                                                                   Stretch="UniformToFill"
-                                                                   IsVisible="{Binding Partner1.HasPrimaryMediaThumbnail}" />
-                                                            <TextBlock Text="{Binding Partner1.Initials, FallbackValue=?}"
-                                                                       FontFamily="{DynamicResource GsDisplayFont}"
-                                                                       FontSize="12"
-                                                                       FontWeight="SemiBold"
-                                                                       Foreground="{DynamicResource GsAccentBrush}"
-                                                                       HorizontalAlignment="Center"
-                                                                       VerticalAlignment="Center"
-                                                                       IsVisible="{Binding !Partner1.HasPrimaryMediaThumbnail}" />
-                                                        </Grid>
-                                                    </Border>
-                                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding Partner1.FullName, FallbackValue=Not recorded, TargetNullValue=Not recorded}"
-                                                                   FontSize="13"
-                                                                   FontWeight="SemiBold"
-                                                                   Foreground="{DynamicResource GsTextPrimaryBrush}"
-                                                                   TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Text="{Binding Partner1.Lifespan, FallbackValue=Dates unknown, TargetNullValue=Dates unknown}"
-                                                                   Classes="caption"
-                                                                   FontSize="10.5" />
-                                                    </StackPanel>
-                                                    <Border Grid.Column="2"
-                                                            Classes="chip"
-                                                            VerticalAlignment="Center"
-                                                            IsVisible="{Binding Partner1, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                                        <TextBlock Classes="caption" FontSize="10.5" Text="Partner" />
-                                                    </Border>
-                                                </Grid>
-                                            </Border>
-                                        </Button>
-                                        <Button Grid.Column="1"
-                                                Classes="ghost"
-                                                Padding="0"
-                                                HorizontalAlignment="Stretch"
-                                                HorizontalContentAlignment="Stretch"
-                                                ToolTip.Tip="Open person page"
-                                                Command="{Binding $parent[UserControl].((vm:FamiliesViewModel)DataContext).OpenPersonCommand}"
-                                                CommandParameter="{Binding Partner2}">
-                                            <Border Classes="inset" Padding="12,10">
-                                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                                                    <Border Width="38" Height="38" CornerRadius="13" ClipToBounds="True">
-                                                        <Grid>
-                                                            <Image Source="{Binding Partner2.PrimaryMediaThumbnail, Converter={StaticResource ByteArrayToImage}}"
-                                                                   Stretch="UniformToFill"
-                                                                   IsVisible="{Binding Partner2.HasPrimaryMediaThumbnail}" />
-                                                            <TextBlock Text="{Binding Partner2.Initials, FallbackValue=?}"
-                                                                       FontFamily="{DynamicResource GsDisplayFont}"
-                                                                       FontSize="12"
-                                                                       FontWeight="SemiBold"
-                                                                       Foreground="{DynamicResource GsAccentBrush}"
-                                                                       HorizontalAlignment="Center"
-                                                                       VerticalAlignment="Center"
-                                                                       IsVisible="{Binding !Partner2.HasPrimaryMediaThumbnail}" />
-                                                        </Grid>
-                                                    </Border>
-                                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding Partner2.FullName, FallbackValue=Not recorded, TargetNullValue=Not recorded}"
-                                                                   FontSize="13"
-                                                                   FontWeight="SemiBold"
-                                                                   Foreground="{DynamicResource GsTextPrimaryBrush}"
-                                                                   TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Text="{Binding Partner2.Lifespan, FallbackValue=Dates unknown, TargetNullValue=Dates unknown}"
-                                                                   Classes="caption"
-                                                                   FontSize="10.5" />
-                                                    </StackPanel>
-                                                    <Border Grid.Column="2"
-                                                            Classes="chip"
-                                                            VerticalAlignment="Center"
-                                                            IsVisible="{Binding Partner2, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                                        <TextBlock Classes="caption" FontSize="10.5" Text="Partner" />
-                                                    </Border>
-                                                </Grid>
-                                            </Border>
-                                        </Button>
-                                    </Grid>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Classes="field-label" Text="Notes" />
+                                        <TextBlock Classes="body" Text="{Binding Notes, TargetNullValue=No notes recorded.}" TextWrapping="Wrap" />
+                                    </StackPanel>
                                 </StackPanel>
 
                                 <StackPanel Spacing="12">
-                                    <TextBlock Classes="section-label" Text="MARRIAGE" />
-                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                                        <StackPanel Spacing="4">
-                                            <TextBlock Classes="field-label" Text="Marriage date" />
-                                            <TextBlock Classes="body" Text="{Binding MarriageDate, TargetNullValue=Not recorded}" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="1" Spacing="4">
-                                            <TextBlock Classes="field-label" Text="Marriage place" />
-                                            <TextBlock Classes="body" Text="{Binding MarriagePlace.Name, FallbackValue=Not recorded, TargetNullValue=Not recorded}" TextWrapping="Wrap" />
-                                        </StackPanel>
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Classes="section-label" Text="LINKED MEDIA" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Classes="caption"
+                                                   Text="{Binding FamilyMediaSummary}"
+                                                   VerticalAlignment="Center" />
                                     </Grid>
-                                </StackPanel>
 
-                                <StackPanel Spacing="12">
-                                    <StackPanel Spacing="2">
-                                        <TextBlock Classes="section-label" Text="CHILDREN" />
-                                        <TextBlock Classes="caption" Text="{Binding ChildrenLabel}" />
-                                    </StackPanel>
-
-                                    <ItemsControl ItemsSource="{Binding Children}">
+                                    <ItemsControl ItemsSource="{Binding FamilyMedia}" IsVisible="{Binding HasFamilyMedia}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Spacing="8" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="models:FamilyChild">
+                                            <DataTemplate x:DataType="appModels:LinkedMediaItem">
+                                                <Border Classes="inset" Padding="10">
+                                                    <Grid ColumnDefinitions="52,*" ColumnSpacing="12">
+                                                        <Border Width="52"
+                                                                Height="52"
+                                                                CornerRadius="12"
+                                                                ClipToBounds="True"
+                                                                Background="{DynamicResource GsSurfaceAltBrush}">
+                                                            <Grid>
+                                                                <Image Source="{Binding Thumbnail, Converter={StaticResource ByteArrayToImage}}"
+                                                                       Stretch="UniformToFill"
+                                                                       IsVisible="{Binding HasThumbnail}" />
+                                                                <Path Classes="icon accent"
+                                                                      Data="M3 3h18v18H3z M21 15l-5-5L5 21"
+                                                                      Width="22"
+                                                                      Height="22"
+                                                                      HorizontalAlignment="Center"
+                                                                      VerticalAlignment="Center"
+                                                                      IsVisible="{Binding !HasThumbnail}" />
+                                                            </Grid>
+                                                        </Border>
+                                                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding DisplayLabel}"
+                                                                       FontSize="12.5"
+                                                                       FontWeight="SemiBold"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       ToolTip.Tip="{Binding DisplayLabel}" />
+                                                            <TextBlock Text="{Binding DateLabel}"
+                                                                       Classes="caption"
+                                                                       FontSize="10.5"
+                                                                       IsVisible="{Binding HasDateText}" />
+                                                            <TextBlock Text="{Binding TypeLabel}"
+                                                                       Classes="caption"
+                                                                       FontSize="10" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <Border Classes="inset" Padding="12" IsVisible="{Binding !HasFamilyMedia}">
+                                        <TextBlock Classes="caption"
+                                                   Text="No media is linked to this family yet."
+                                                   TextWrapping="Wrap" />
+                                    </Border>
+                                </StackPanel>
+
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Classes="section-label" Text="WEBSITES" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Classes="caption"
+                                                   Text="{Binding WebsiteLinkSummary}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+
+                                    <ItemsControl ItemsSource="{Binding WebsiteLinks}" IsVisible="{Binding HasWebsiteLinks}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Spacing="8" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:LinkedWebsiteViewModel">
                                                 <Button Classes="ghost"
                                                         Padding="0"
-                                                        Margin="0,0,0,8"
                                                         HorizontalAlignment="Stretch"
                                                         HorizontalContentAlignment="Stretch"
-                                                        ToolTip.Tip="Open person page"
-                                                        Command="{Binding $parent[UserControl].((vm:FamiliesViewModel)DataContext).OpenPersonCommand}"
-                                                        CommandParameter="{Binding Child}">
-                                                    <Border Classes="inset" Padding="12,10">
+                                                        Command="{Binding OpenCommand}"
+                                                        ToolTip.Tip="Open website">
+                                                    <Border Classes="inset" Padding="10">
                                                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                                                            <Border Width="38" Height="38" CornerRadius="13" ClipToBounds="True">
-                                                                <Grid>
-                                                                    <Image Source="{Binding Child.PrimaryMediaThumbnail, Converter={StaticResource ByteArrayToImage}}"
-                                                                           Stretch="UniformToFill"
-                                                                           IsVisible="{Binding Child.HasPrimaryMediaThumbnail}" />
-                                                                    <TextBlock Text="{Binding Child.Initials, FallbackValue=?}"
-                                                                               FontFamily="{DynamicResource GsDisplayFont}"
-                                                                               FontSize="12"
-                                                                               FontWeight="SemiBold"
-                                                                               Foreground="{DynamicResource GsAccentBrush}"
-                                                                               HorizontalAlignment="Center"
-                                                                               VerticalAlignment="Center"
-                                                                               IsVisible="{Binding !Child.HasPrimaryMediaThumbnail}" />
-                                                                </Grid>
+                                                            <Border Width="38"
+                                                                    Height="38"
+                                                                    CornerRadius="12"
+                                                                    Background="{DynamicResource GsAccentSoftBrush}">
+                                                                <Path Classes="icon small accent"
+                                                                      Data="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
                                                             </Border>
-                                                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                                                <TextBlock Text="{Binding ChildName}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource GsTextPrimaryBrush}" />
-                                                                <TextBlock Text="{Binding Child.Lifespan, FallbackValue=Dates unknown, TargetNullValue=Dates unknown}" Classes="caption" FontSize="10.5" />
+                                                            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding DisplayName}"
+                                                                           FontSize="12.5"
+                                                                           FontWeight="SemiBold"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           ToolTip.Tip="{Binding DisplayName}" />
+                                                                <TextBlock Text="{Binding Url}"
+                                                                           Classes="caption"
+                                                                           FontSize="10.5"
+                                                                           TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock Text="{Binding CaptionLabel}"
+                                                                           Classes="caption"
+                                                                           FontSize="10"
+                                                                           IsVisible="{Binding HasCaption}"
+                                                                           TextWrapping="Wrap" />
                                                             </StackPanel>
-                                                            <Border Grid.Column="2" Classes="chip" VerticalAlignment="Center">
-                                                                <TextBlock Classes="caption" FontSize="10.5" Text="{Binding RelationshipLabel}" />
-                                                            </Border>
+                                                            <Path Grid.Column="2"
+                                                                  Classes="icon small"
+                                                                  Data="M14 3h7v7 M10 14 21 3 M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
+                                                                  Opacity="0.55"
+                                                                  VerticalAlignment="Center" />
                                                         </Grid>
                                                     </Border>
                                                 </Button>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                </StackPanel>
 
-                                <StackPanel Spacing="4">
-                                    <TextBlock Classes="field-label" Text="Notes" />
-                                    <TextBlock Classes="body" Text="{Binding Notes, TargetNullValue=No notes recorded.}" TextWrapping="Wrap" />
+                                    <Border Classes="inset" Padding="12" IsVisible="{Binding !HasWebsiteLinks}">
+                                        <TextBlock Classes="caption"
+                                                   Text="No websites are linked to this family yet."
+                                                   TextWrapping="Wrap" />
+                                    </Border>
                                 </StackPanel>
                             </StackPanel>
                         </ScrollViewer>
