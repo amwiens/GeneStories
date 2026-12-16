@@ -33,6 +33,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         IArchiveRepository repository,
         IThumbnailService thumbnails,
         IWebsiteMetadataService websiteMetadata,
+        IImageTextExtractor imageTextExtractor,
         IUrlLauncher urlLauncher,
         ISettingsStore settings,
         DialogService dialogs,
@@ -60,7 +61,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             dialogs);
         PlacesPage.PlaceDetailRequested += PlaceDetailPage.Show;
         PlacesPage.PlaceDetailRequested += (_, _) => CurrentPage = PlaceDetailPage;
-        LibraryPage = new LibraryViewModel(archive, repository, thumbnails, websiteMetadata, urlLauncher, dialogs, toasts, events);
+        LibraryPage = new LibraryViewModel(archive, repository, thumbnails, websiteMetadata, imageTextExtractor, urlLauncher, dialogs, toasts, events);
         MediaDetailPage = new MediaDetailViewModel(LibraryPage, () => CurrentPage = LibraryPage);
         LibraryPage.DetailsRequested += () => CurrentPage = MediaDetailPage;
         LibraryPage.DetailsClosed += () => CurrentPage = LibraryPage;

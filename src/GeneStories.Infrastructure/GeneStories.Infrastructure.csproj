@@ -13,10 +13,18 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" />
+    <PackageReference Include="RapidOcrNet" Version="4.2.0" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\GeneStories.Application\GeneStories.Application.csproj" />
     <ProjectReference Include="..\GeneStories.Domain\GeneStories.Domain.csproj" />
+  </ItemGroup>
+
+  <!-- Copy RapidOcrNet model files to output directory -->
+  <ItemGroup>
+    <None Include="$(NuGetPackageRoot)rapidocrnet\4.2.0\models\**\*" CopyToOutputDirectory="PreserveNewest">
+      <Link>models\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </None>
   </ItemGroup>
 </Project>
