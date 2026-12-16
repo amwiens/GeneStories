@@ -203,7 +203,8 @@ public sealed class SqliteArchiveService : IArchiveService
         CancellationToken cancellationToken)
     {
         var media = await db.MediaItems
-            .Where(item => item.Type == MediaType.Image && item.Thumbnail == null)
+            .Where(item => item.Thumbnail == null &&
+                (item.Type == MediaType.Image || EF.Functions.Like(item.FilePath, "%.pdf")))
             .ToListAsync(cancellationToken);
 
         var changed = false;
