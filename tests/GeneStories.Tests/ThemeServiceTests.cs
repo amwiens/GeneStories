@@ -89,6 +89,8 @@ public class ThemeServiceTests
 
         public void SetTheme(string theme) => Current.Theme = theme;
 
+        public void SetGeocodioApiKey(string apiKey) => Current.GeocodioApiKey = apiKey?.Trim() ?? string.Empty;
+
         public void Save()
         {
         }

@@ -3,6 +3,7 @@
              xmlns:vm="using:GeneStories.ViewModels"
              xmlns:models="using:GeneStories.Domain"
              xmlns:appModels="using:GeneStories.Application.Models"
+             xmlns:mapsui="clr-namespace:Mapsui.UI.Avalonia;assembly=Mapsui.UI.Avalonia"
              x:Class="GeneStories.Views.PlacesView"
              x:DataType="vm:PlacesViewModel">
 
@@ -224,19 +225,12 @@
                                             <TextBlock Classes="section-label" Text="COORDINATES" />
                                             <TextBlock Grid.Column="1" Classes="caption" Text="{Binding CoordinatesLabel}" />
                                         </Grid>
-                                        <Border Classes="map" Height="158" Padding="16" ClipToBounds="True">
+                                        <Border Classes="map" Height="220" Padding="0" ClipToBounds="True">
                                             <Grid>
-                                                <Path Stretch="Fill" Stroke="{DynamicResource GsBorderStrongBrush}" StrokeThickness="1" Opacity="0.45"
-                                                      Data="M0 108 C 60 78, 120 116, 180 92 S 300 50, 400 86 S 520 118, 600 88" />
-                                                <Path Stretch="Fill" Stroke="{DynamicResource GsBorderStrongBrush}" StrokeThickness="1" Opacity="0.3"
-                                                      Data="M0 138 C 80 112, 150 140, 230 118 S 360 86, 460 112 S 550 136, 620 116" />
-                                                <Path Stretch="Fill" Stroke="{DynamicResource GsBorderBrush}" StrokeThickness="1" Opacity="0.4"
-                                                      Data="M120 0 C 140 46, 118 92, 144 150 S 168 220, 152 300" />
-                                                <Path Stretch="Fill" Stroke="{DynamicResource GsBorderBrush}" StrokeThickness="1" Opacity="0.4"
-                                                      Data="M440 0 C 420 50, 446 100, 424 156 S 402 230, 420 300" />
-                                                <Border Width="36" Height="36" CornerRadius="18" Background="{DynamicResource GsAccentBrush}" Opacity="0.15" />
-                                                <Path Classes="icon accent" Width="26" Height="26"
-                                                      Data="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />
+                                                <mapsui:MapControl x:Name="PlaceMap" />
+                                                <Border Classes="chip" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Padding="9,5">
+                                                    <TextBlock Text="OpenStreetMap" Classes="caption" />
+                                                </Border>
                                             </Grid>
                                         </Border>
                                     </StackPanel>
