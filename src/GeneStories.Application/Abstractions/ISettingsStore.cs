@@ -1,4 +1,4 @@
-using GeneStories.Application.Models;
+﻿using GeneStories.Application.Models;
 
 namespace GeneStories.Application.Abstractions;
 
@@ -16,6 +16,8 @@ public interface ISettingsStore
     void RemoveRecent(string path);
 
     void SetTheme(string theme);
+
+    void SetGeocodioApiKey(string apiKey);
 
     void Save();
 }

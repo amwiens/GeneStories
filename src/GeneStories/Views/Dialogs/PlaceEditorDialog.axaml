@@ -85,6 +85,15 @@
                                 <TextBox PlaceholderText="-2.3167" Text="{Binding LongitudeText, Mode=TwoWay}" />
                             </StackPanel>
                         </Grid>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                            <Button Classes="secondary" Command="{Binding LookupCoordinatesCommand}" IsEnabled="{Binding CanLookupAddress}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Path Classes="icon small" Data="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z M21 21l-4.35-4.35" />
+                                    <TextBlock Text="{Binding LookupButtonLabel}" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Grid.Column="1" Classes="caption" Text="{Binding LookupStatus}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </Grid>
                     </StackPanel>
 
                     <StackPanel Spacing="6">

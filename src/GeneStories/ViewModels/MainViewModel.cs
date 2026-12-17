@@ -35,6 +35,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         IWebsiteMetadataService websiteMetadata,
         IImageTextExtractor imageTextExtractor,
         IUrlLauncher urlLauncher,
+        IGeocodingService geocoding,
         ISettingsStore settings,
         DialogService dialogs,
         ThemeService theme,
@@ -50,7 +51,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
         PeoplePage = new PeopleViewModel(archive, repository, urlLauncher, dialogs, toasts, events);
         FamiliesPage = new FamiliesViewModel(archive, repository, urlLauncher, dialogs, toasts, events, OpenPersonFromFamilyAsync);
-        PlacesPage = new PlacesViewModel(archive, repository, urlLauncher, dialogs, toasts, events);
+        PlacesPage = new PlacesViewModel(archive, repository, geocoding, urlLauncher, dialogs, toasts, events);
         PlaceDetailPage = new PlaceDetailViewModel(
             () => CurrentPage = PlacesPage,
             PlacesPage.EditPlaceDetailAsync,
@@ -81,6 +82,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
         SettingsPage = new SettingsViewModel(
             archive,
+            settings,
             dialogs,
             theme,
             toasts,

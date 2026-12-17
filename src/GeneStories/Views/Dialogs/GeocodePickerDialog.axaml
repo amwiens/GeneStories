@@ -1,0 +1,71 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:models="using:GeneStories.Application.Models"
+        x:Class="GeneStories.Views.Dialogs.GeocodePickerDialog"
+        x:Name="Dialog"
+        Width="620"
+        Height="420"
+        MinWidth="520"
+        MinHeight="320"
+        CanResize="True"
+        ShowInTaskbar="False"
+        WindowDecorations="None"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource GsSurfaceBrush}"
+        FontFamily="{DynamicResource GsBodyFont}">
+
+    <Border BorderBrush="{DynamicResource GsWindowBorderBrush}" BorderThickness="1">
+        <Grid RowDefinitions="Auto,*,Auto">
+            <Border Grid.Row="0" Height="52" Padding="22,0,12,0" PointerPressed="OnHeaderPressed">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Path Classes="icon small accent"
+                          Data="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"
+                          Margin="0,0,12,0" />
+                    <TextBlock Grid.Column="1" Text="Choose coordinates"
+                               FontFamily="{DynamicResource GsDisplayFont}" FontSize="20" FontWeight="SemiBold"
+                               Foreground="{DynamicResource GsTextPrimaryBrush}" VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Classes="caption close" Click="OnCancelClick" ToolTip.Tip="Close">
+                        <Path Classes="icon small" Stroke="{DynamicResource GsTextSecondaryBrush}" Data="M18 6 6 18 M6 6l12 12" />
+                    </Button>
+                </Grid>
+            </Border>
+            <Border Grid.Row="0" Height="1" VerticalAlignment="Bottom" Background="{DynamicResource GsBorderBrush}" />
+
+            <Grid Grid.Row="1" RowDefinitions="Auto,*" Margin="24,20,24,16" RowSpacing="12">
+                <TextBlock x:Name="MessageText" Classes="body" TextWrapping="Wrap" />
+                <Border Grid.Row="1" Classes="card" Padding="8">
+                    <ListBox x:Name="ResultsList"
+                             BorderThickness="0"
+                             Background="Transparent"
+                             DoubleTapped="OnResultsDoubleTapped">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="models:GeocodeLocation">
+                                <StackPanel Margin="6,6" Spacing="2">
+                                    <TextBlock Text="{Binding FormattedAddress}" TextWrapping="Wrap" />
+                                    <TextBlock Classes="caption">
+                                        <TextBlock.Text>
+                                            <MultiBinding StringFormat="{}{0:0.######}, {1:0.######}">
+                                                <Binding Path="Latitude" />
+                                                <Binding Path="Longitude" />
+                                            </MultiBinding>
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
+            </Grid>
+
+            <Border Grid.Row="2" BorderBrush="{DynamicResource GsBorderBrush}" BorderThickness="0,1,0,0" Padding="24,14" Background="{DynamicResource GsSurfaceAltBrush}">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                    <TextBlock Classes="caption" VerticalAlignment="Center" Text="Select the best match for this place." />
+                    <Button Grid.Column="1" Classes="ghost" Content="Cancel" Click="OnCancelClick" />
+                    <Button Grid.Column="2" Classes="primary" MinWidth="120" Click="OnUseClick">
+                        <TextBlock Text="Use selected" FontWeight="SemiBold" />
+                    </Button>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

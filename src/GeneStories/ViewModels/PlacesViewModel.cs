@@ -16,6 +16,7 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
 {
     private readonly IArchiveService _archive;
     private readonly IArchiveRepository _repository;
+    private readonly IGeocodingService _geocoding;
     private readonly IUrlLauncher _urlLauncher;
     private readonly DialogService _dialogs;
     private readonly ToastService _toasts;
@@ -29,6 +30,7 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
     public PlacesViewModel(
         IArchiveService archive,
         IArchiveRepository repository,
+        IGeocodingService geocoding,
         IUrlLauncher urlLauncher,
         DialogService dialogs,
         ToastService toasts,
@@ -36,6 +38,7 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
     {
         _archive = archive;
         _repository = repository;
+        _geocoding = geocoding;
         _urlLauncher = urlLauncher;
         _dialogs = dialogs;
         _toasts = toasts;
@@ -237,7 +240,7 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
     [RelayCommand]
     private async Task AddPlaceAsync()
     {
-        var editor = new PlaceEditorViewModel(null, _allPlaces);
+        var editor = new PlaceEditorViewModel(null, _allPlaces, geocoding: _geocoding, dialogs: _dialogs);
         if (!await _dialogs.ShowPlaceEditorAsync(editor))
             return;
         await SaveEditorAsync(editor);
@@ -250,7 +253,7 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
             return;
 
         var place = _allPlaces.FirstOrDefault(p => p.Id == SelectedPlace.Id) ?? SelectedPlace;
-        var editor = new PlaceEditorViewModel(place, _allPlaces);
+        var editor = new PlaceEditorViewModel(place, _allPlaces, geocoding: _geocoding, dialogs: _dialogs);
         if (!await _dialogs.ShowPlaceEditorAsync(editor))
             return;
         await SaveEditorAsync(editor);
@@ -263,7 +266,7 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
             return;
 
         var owner = _allPlaces.FirstOrDefault(place => place.Id == SelectedPlace.Id) ?? SelectedPlace;
-        var editor = new PlaceEditorViewModel(null, _allPlaces, owner);
+        var editor = new PlaceEditorViewModel(null, _allPlaces, owner, _geocoding, _dialogs);
         if (!await _dialogs.ShowPlaceEditorAsync(editor))
             return;
 
@@ -277,7 +280,7 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
             return null;
 
         var owner = _allPlaces.FirstOrDefault(existing => existing.Id == current.OwnerPlaceId);
-        var editor = new PlaceEditorViewModel(current, _allPlaces, owner);
+        var editor = new PlaceEditorViewModel(current, _allPlaces, owner, _geocoding, _dialogs);
         if (!await _dialogs.ShowPlaceEditorAsync(editor))
             return null;
 

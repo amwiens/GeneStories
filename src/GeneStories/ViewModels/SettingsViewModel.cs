@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -33,6 +33,7 @@ public sealed partial class ThemeOption : ObservableObject
 public partial class SettingsViewModel : ViewModelBase, IArchivePage
 {
     private readonly IArchiveService _archive;
+    private readonly ISettingsStore _settings;
     private readonly DialogService _dialogs;
     private readonly ThemeService _theme;
     private readonly ToastService _toasts;
@@ -44,6 +45,7 @@ public partial class SettingsViewModel : ViewModelBase, IArchivePage
 
     public SettingsViewModel(
         IArchiveService archive,
+        ISettingsStore settings,
         DialogService dialogs,
         ThemeService theme,
         ToastService toasts,
@@ -53,6 +55,7 @@ public partial class SettingsViewModel : ViewModelBase, IArchivePage
         Func<Task> refreshShell)
     {
         _archive = archive;
+        _settings = settings;
         _dialogs = dialogs;
         _theme = theme;
         _toasts = toasts;
@@ -60,6 +63,8 @@ public partial class SettingsViewModel : ViewModelBase, IArchivePage
         _openArchive = openArchive;
         _closeArchive = closeArchive;
         _refreshShell = refreshShell;
+
+        GeocodioApiKey = _settings.Current.GeocodioApiKey ?? string.Empty;
 
         _suppressTheme = true;
         SelectedTheme = ThemeOptions.First(option =>
@@ -86,6 +91,9 @@ public partial class SettingsViewModel : ViewModelBase, IArchivePage
 
     [ObservableProperty]
     public partial ThemeOption SelectedTheme { get; set; }
+
+    [ObservableProperty]
+    public partial string GeocodioApiKey { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial string ArchiveName { get; set; } = string.Empty;
@@ -123,7 +131,7 @@ public partial class SettingsViewModel : ViewModelBase, IArchivePage
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
 
-    public string AppVersion => "GeneStories 1.0  ·  Avalonia 12.2.1  ·  .NET 11";
+    public string AppVersion => "GeneStories 1.0  -  Avalonia 12.2.1  -  .NET 11";
 
     public async Task LoadAsync()
     {
@@ -132,6 +140,7 @@ public partial class SettingsViewModel : ViewModelBase, IArchivePage
         ArchivePath = _archive.CurrentPath ?? string.Empty;
         DatabaseFileName = _archive.CurrentPath is null ? "No archive open" : Path.GetFileName(_archive.CurrentPath);
         LibraryPath = _archive.LibraryDirectory ?? string.Empty;
+        GeocodioApiKey = _settings.Current.GeocodioApiKey ?? string.Empty;
 
         if (!_archive.IsOpen)
         {
@@ -148,7 +157,7 @@ public partial class SettingsViewModel : ViewModelBase, IArchivePage
             FamilyCount = stats.Families;
             PlaceCount = stats.Places;
             MediaCount = stats.Media;
-            StatsSummary = $"{stats.People} people  ·  {stats.Families} families  ·  {stats.Places} places  ·  {stats.Media} library items";
+            StatsSummary = $"{stats.People} people  -  {stats.Families} families  -  {stats.Places} places  -  {stats.Media} library items";
 
             if (_archive.CurrentPath is { } path && File.Exists(path))
             {
@@ -185,6 +194,14 @@ public partial class SettingsViewModel : ViewModelBase, IArchivePage
     {
         foreach (var option in ThemeOptions)
             option.IsSelected = ReferenceEquals(option, SelectedTheme);
+    }
+
+    [RelayCommand]
+    private void SaveGeocodioApiKey()
+    {
+        _settings.SetGeocodioApiKey(GeocodioApiKey);
+        GeocodioApiKey = _settings.Current.GeocodioApiKey;
+        _toasts.Success("Geocodio API key saved");
     }
 
     [RelayCommand]

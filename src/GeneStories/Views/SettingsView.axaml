@@ -59,6 +59,32 @@
                 </StackPanel>
             </Border>
 
+            <!-- Integrations -->
+            <Border Classes="card" Padding="24">
+                <StackPanel Spacing="16">
+                    <StackPanel Spacing="2">
+                        <TextBlock Classes="section-label" Text="INTEGRATIONS" />
+                        <TextBlock Classes="h2" FontSize="22" Text="Geocoding" />
+                        <TextBlock Classes="body" TextWrapping="Wrap"
+                                   Text="Store your Geocodio API key to look up coordinates for place addresses. The key is saved in your local GeneStories settings." />
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="field-label" Text="Geocodio API key" />
+                            <TextBox PlaceholderText="Paste your Geocodio API key"
+                                     Text="{Binding GeocodioApiKey, Mode=TwoWay}" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="primary" VerticalAlignment="Bottom" Command="{Binding SaveGeocodioApiKeyCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <Path Classes="icon small" Stroke="{DynamicResource GsAccentTextBrush}" Data="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z M17 21v-8H7v8 M7 3v5h8" />
+                                <TextBlock Text="Save key" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
             <!-- Archive -->
             <Border Classes="card" Padding="24" IsVisible="{Binding HasArchive}">
                 <StackPanel Spacing="16">

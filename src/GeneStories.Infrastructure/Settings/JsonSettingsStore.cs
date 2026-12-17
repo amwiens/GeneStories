@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using GeneStories.Application.Abstractions;
 using GeneStories.Application.Models;
 
@@ -76,6 +76,15 @@ public sealed class JsonSettingsStore : ISettingsStore
         }
     }
 
+    public void SetGeocodioApiKey(string apiKey)
+    {
+        lock (_gate)
+        {
+            Current.GeocodioApiKey = apiKey?.Trim() ?? string.Empty;
+            Save();
+        }
+    }
+
     public void Save()
     {
         try
@@ -100,6 +109,7 @@ public sealed class JsonSettingsStore : ISettingsStore
                 if (settings is not null)
                 {
                     settings.RecentArchives ??= new List<RecentArchive>();
+                    settings.GeocodioApiKey ??= string.Empty;
                     if (string.IsNullOrWhiteSpace(settings.Theme))
                         settings.Theme = "Dark";
                     return settings;

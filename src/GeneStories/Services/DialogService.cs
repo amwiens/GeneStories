@@ -1,8 +1,9 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using GeneStories.Application.Models;
 using GeneStories.ViewModels;
 using GeneStories.Views.Dialogs;
 
@@ -149,6 +150,12 @@ public sealed class DialogService
     {
         var dialog = new ConfirmDialog(title, message, "Close", string.Empty, destructive: false, showCancel: false);
         await dialog.ShowDialog<bool>(Owner);
+    }
+
+    public async Task<GeocodeLocation?> PickGeocodeResultAsync(string query, IReadOnlyList<GeocodeLocation> results)
+    {
+        var dialog = new GeocodePickerDialog(query, results);
+        return await dialog.ShowDialog<GeocodeLocation?>(Owner);
     }
 
     public async Task ShowInfoAsync(string title, string message)

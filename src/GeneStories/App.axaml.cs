@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using GeneStories.Infrastructure;
@@ -30,6 +30,7 @@ public partial class App : Avalonia.Application
 
             var thumbnails = new MediaThumbnailService();
             var websiteMetadata = new HttpWebsiteMetadataService();
+            var geocoding = new GeocodioGeocodingService(settings);
             var imageTextExtractor = new RapidOcrImageTextExtractor();
             var archiveState = new ArchiveState();
             var archive = new SqliteArchiveService(archiveState, thumbnails);
@@ -47,6 +48,7 @@ public partial class App : Avalonia.Application
                 websiteMetadata,
                 imageTextExtractor,
                 urlLauncher,
+                geocoding,
                 settings,
                 dialogs,
                 theme,

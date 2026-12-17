@@ -1,4 +1,4 @@
-namespace GeneStories.Application.Models;
+﻿namespace GeneStories.Application.Models;
 
 public sealed class RecentArchive
 {
@@ -10,5 +10,6 @@ public sealed class RecentArchive
 public sealed class AppSettings
 {
     public string Theme { get; set; } = "Dark";
+    public string GeocodioApiKey { get; set; } = string.Empty;
     public List<RecentArchive> RecentArchives { get; set; } = new();
 }
