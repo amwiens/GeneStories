@@ -26,7 +26,7 @@ internal sealed class TestArchive : IAsyncDisposable
     public IArchiveService Service => _service;
     public IArchiveRepository Repository { get; }
 
-    public static async Task<TestArchive> CreateAsync()
+    public static async Task<TestArchive> CreateAsync(CancellationToken cancellationToken = default)
     {
         var directory = System.IO.Path.Combine(
             System.IO.Path.GetTempPath(),
@@ -39,13 +39,18 @@ internal sealed class TestArchive : IAsyncDisposable
             System.IO.Path.Combine(directory, "archive.db"),
             new ArchiveState());
 
-        var result = await archive._service.CreateAsync(archive.Path, "Test Archive", seedSample: false);
+        var result = await archive._service.CreateAsync(
+            archive.Path,
+            "Test Archive",
+            seedSample: false,
+            cancellationToken);
         if (!result.Success)
         {
             await archive.DisposeAsync();
             throw new InvalidOperationException(result.Error);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return archive;
     }
 

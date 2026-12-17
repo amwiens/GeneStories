@@ -8,7 +8,7 @@ public class SqliteArchiveRepositoryTests
     [Fact]
     public async Task SavePersonAsync_RoundTripsThroughThePeoplePage()
     {
-        await using var archive = await TestArchive.CreateAsync();
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
 
         var personId = await archive.Repository.SavePersonAsync(new Person
         {
@@ -16,9 +16,9 @@ public class SqliteArchiveRepositoryTests
             Surname = "Lovelace",
             Sex = Sex.Female,
             BirthDate = "10 Dec 1815",
-        });
+        }, TestContext.Current.CancellationToken);
 
-        var page = await archive.Repository.GetPeoplePageAsync();
+        var page = await archive.Repository.GetPeoplePageAsync(TestContext.Current.CancellationToken);
 
         var person = Assert.Single(page.People);
         Assert.Equal(personId, person.Id);
@@ -30,39 +30,39 @@ public class SqliteArchiveRepositoryTests
     [Fact]
     public async Task DeletePersonAsync_RemovesThePerson()
     {
-        await using var archive = await TestArchive.CreateAsync();
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
         var personId = await archive.Repository.SavePersonAsync(new Person
         {
             GivenName = "Ada",
             Surname = "Lovelace",
-        });
+        }, TestContext.Current.CancellationToken);
 
-        await archive.Repository.DeletePersonAsync(personId);
+        await archive.Repository.DeletePersonAsync(personId, TestContext.Current.CancellationToken);
 
-        var page = await archive.Repository.GetPeoplePageAsync();
+        var page = await archive.Repository.GetPeoplePageAsync(TestContext.Current.CancellationToken);
         Assert.Empty(page.People);
     }
 
     [Fact]
     public async Task SaveFamilyAsync_LinksPartnersAndChildren()
     {
-        await using var archive = await TestArchive.CreateAsync();
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
 
         var partnerOneId = await archive.Repository.SavePersonAsync(new Person
         {
             GivenName = "Arthur",
             Surname = "Ashford",
-        });
+        }, TestContext.Current.CancellationToken);
         var partnerTwoId = await archive.Repository.SavePersonAsync(new Person
         {
             GivenName = "Eleanor",
             Surname = "Whitmore",
-        });
+        }, TestContext.Current.CancellationToken);
         var childId = await archive.Repository.SavePersonAsync(new Person
         {
             GivenName = "Margaret",
             Surname = "Ashford",
-        });
+        }, TestContext.Current.CancellationToken);
 
         var familyId = await archive.Repository.SaveFamilyAsync(
             new Family
@@ -71,9 +71,9 @@ public class SqliteArchiveRepositoryTests
                 Partner2Id = partnerTwoId,
                 MarriageDate = "1902",
             },
-            [new FamilyChildLink(childId, ChildRelationship.Biological)]);
+            [new FamilyChildLink(childId, ChildRelationship.Biological)], TestContext.Current.CancellationToken);
 
-        var page = await archive.Repository.GetFamiliesPageAsync();
+        var page = await archive.Repository.GetFamiliesPageAsync(TestContext.Current.CancellationToken);
 
         var family = Assert.Single(page.Families);
         Assert.Equal(familyId, family.Id);
@@ -87,7 +87,7 @@ public class SqliteArchiveRepositoryTests
     [Fact]
     public async Task SavePlaceAsync_RoundTripsThroughThePlacesPage()
     {
-        await using var archive = await TestArchive.CreateAsync();
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
 
         var placeId = await archive.Repository.SavePlaceAsync(new Place
         {
@@ -95,9 +95,9 @@ public class SqliteArchiveRepositoryTests
             Type = PlaceType.Town,
             Latitude = 53.0167,
             Longitude = -1.7167,
-        });
+        }, TestContext.Current.CancellationToken);
 
-        var page = await archive.Repository.GetPlacesPageAsync();
+        var page = await archive.Repository.GetPlacesPageAsync(TestContext.Current.CancellationToken);
 
         var place = Assert.Single(page.Places);
         Assert.Equal(placeId, place.Id);
@@ -109,19 +109,19 @@ public class SqliteArchiveRepositoryTests
     [Fact]
     public async Task AddMediaAsync_MakesThePathKnownToTheRepository()
     {
-        await using var archive = await TestArchive.CreateAsync();
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
 
         var mediaId = await archive.Repository.AddMediaAsync(new MediaItem
         {
             Title = "Portrait",
             FilePath = "photos/portrait.jpg",
             Type = MediaType.Image,
-        });
+        }, TestContext.Current.CancellationToken);
 
-        Assert.True(await archive.Repository.MediaPathExistsAsync("photos/portrait.jpg"));
-        Assert.False(await archive.Repository.MediaPathExistsAsync("photos/missing.jpg"));
+        Assert.True(await archive.Repository.MediaPathExistsAsync("photos/portrait.jpg", TestContext.Current.CancellationToken));
+        Assert.False(await archive.Repository.MediaPathExistsAsync("photos/missing.jpg", TestContext.Current.CancellationToken));
 
-        var library = await archive.Repository.GetLibraryAsync();
+        var library = await archive.Repository.GetLibraryAsync(TestContext.Current.CancellationToken);
         var media = Assert.Single(library.Media);
         Assert.Equal(mediaId, media.Id);
         Assert.Equal("Portrait", media.Title);
@@ -130,27 +130,27 @@ public class SqliteArchiveRepositoryTests
     [Fact]
     public async Task AddAttachmentAsync_ReplacesThePrimaryThumbnail()
     {
-        await using var archive = await TestArchive.CreateAsync();
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
 
         var personId = await archive.Repository.SavePersonAsync(new Person
         {
             GivenName = "Ada",
             Surname = "Lovelace",
-        });
+        }, TestContext.Current.CancellationToken);
         var firstMediaId = await archive.Repository.AddMediaAsync(new MediaItem
         {
             Title = "First portrait",
             FilePath = "photos/first.jpg",
             Type = MediaType.Image,
             Thumbnail = [1, 2, 3],
-        });
+        }, TestContext.Current.CancellationToken);
         var secondMediaId = await archive.Repository.AddMediaAsync(new MediaItem
         {
             Title = "Second portrait",
             FilePath = "photos/second.jpg",
             Type = MediaType.Image,
             Thumbnail = [4, 5, 6],
-        });
+        }, TestContext.Current.CancellationToken);
 
         var firstResult = await archive.Repository.AddAttachmentAsync(new MediaAttachment
         {
@@ -158,32 +158,32 @@ public class SqliteArchiveRepositoryTests
             LinkType = MediaLinkType.Person,
             TargetId = personId,
             IsPrimary = true,
-        });
+        }, TestContext.Current.CancellationToken);
         var secondResult = await archive.Repository.AddAttachmentAsync(new MediaAttachment
         {
             MediaItemId = secondMediaId,
             LinkType = MediaLinkType.Person,
             TargetId = personId,
             IsPrimary = true,
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(AttachmentAddResult.Added, firstResult);
         Assert.Equal(AttachmentAddResult.Added, secondResult);
 
-        var page = await archive.Repository.GetPeoplePageAsync();
+        var page = await archive.Repository.GetPeoplePageAsync(TestContext.Current.CancellationToken);
         Assert.Equal([4, 5, 6], page.PrimaryThumbnails[personId]);
     }
 
     [Fact]
     public async Task GetPeoplePageAsync_ReturnsLinkedMediaWithCaptionAndDate()
     {
-        await using var archive = await TestArchive.CreateAsync();
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
 
         var personId = await archive.Repository.SavePersonAsync(new Person
         {
             GivenName = "Arthur",
             Surname = "Ashford",
-        });
+        }, TestContext.Current.CancellationToken);
         var firstMediaId = await archive.Repository.AddMediaAsync(new MediaItem
         {
             Title = "Wedding portrait",
@@ -192,7 +192,7 @@ public class SqliteArchiveRepositoryTests
             DateText = "12 Jun 1902",
             Thumbnail = [1, 2, 3],
             AddedUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-        });
+        }, TestContext.Current.CancellationToken);
         var secondMediaId = await archive.Repository.AddMediaAsync(new MediaItem
         {
             Title = "Birth certificate",
@@ -200,7 +200,7 @@ public class SqliteArchiveRepositoryTests
             Type = MediaType.Document,
             DateText = "14 Feb 1878",
             AddedUtc = new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc),
-        });
+        }, TestContext.Current.CancellationToken);
 
         await archive.Repository.AddAttachmentAsync(new MediaAttachment
         {
@@ -208,15 +208,15 @@ public class SqliteArchiveRepositoryTests
             LinkType = MediaLinkType.Person,
             TargetId = personId,
             Caption = "On their wedding day",
-        });
+        }, TestContext.Current.CancellationToken);
         await archive.Repository.AddAttachmentAsync(new MediaAttachment
         {
             MediaItemId = secondMediaId,
             LinkType = MediaLinkType.Person,
             TargetId = personId,
-        });
+        }, TestContext.Current.CancellationToken);
 
-        var page = await archive.Repository.GetPeoplePageAsync();
+        var page = await archive.Repository.GetPeoplePageAsync(TestContext.Current.CancellationToken);
         var media = page.MediaLinks[personId];
 
         Assert.Equal(2, media.Count);
@@ -232,11 +232,11 @@ public class SqliteArchiveRepositoryTests
     [Fact]
     public async Task GetFamiliesPageAsync_ReturnsLinkedMediaWithCaptionAndDate()
     {
-        await using var archive = await TestArchive.CreateAsync();
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
 
         var familyId = await archive.Repository.SaveFamilyAsync(
             new Family { MarriageDate = "1902" },
-            Array.Empty<FamilyChildLink>());
+            Array.Empty<FamilyChildLink>(), TestContext.Current.CancellationToken);
         var firstMediaId = await archive.Repository.AddMediaAsync(new MediaItem
         {
             Title = "Wedding portrait",
@@ -245,7 +245,7 @@ public class SqliteArchiveRepositoryTests
             DateText = "12 Jun 1902",
             Thumbnail = [1, 2, 3],
             AddedUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-        });
+        }, TestContext.Current.CancellationToken);
         var secondMediaId = await archive.Repository.AddMediaAsync(new MediaItem
         {
             Title = "Birth certificate",
@@ -253,7 +253,7 @@ public class SqliteArchiveRepositoryTests
             Type = MediaType.Document,
             DateText = "14 Feb 1878",
             AddedUtc = new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc),
-        });
+        }, TestContext.Current.CancellationToken);
 
         await archive.Repository.AddAttachmentAsync(new MediaAttachment
         {
@@ -261,15 +261,15 @@ public class SqliteArchiveRepositoryTests
             LinkType = MediaLinkType.Family,
             TargetId = familyId,
             Caption = "On their wedding day",
-        });
+        }, TestContext.Current.CancellationToken);
         await archive.Repository.AddAttachmentAsync(new MediaAttachment
         {
             MediaItemId = secondMediaId,
             LinkType = MediaLinkType.Family,
             TargetId = familyId,
-        });
+        }, TestContext.Current.CancellationToken);
 
-        var page = await archive.Repository.GetFamiliesPageAsync();
+        var page = await archive.Repository.GetFamiliesPageAsync(TestContext.Current.CancellationToken);
         var media = page.MediaLinks[familyId];
 
         Assert.Equal(2, media.Count);
@@ -285,19 +285,19 @@ public class SqliteArchiveRepositoryTests
     [Fact]
     public async Task GetPlacesPageAsync_ReturnsLinkedMediaForPlacesAndDetails()
     {
-        await using var archive = await TestArchive.CreateAsync();
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
 
         var placeId = await archive.Repository.SavePlaceAsync(new Place
         {
             Name = "Ashford",
             Type = PlaceType.Town,
-        });
+        }, TestContext.Current.CancellationToken);
         var detailId = await archive.Repository.SavePlaceAsync(new Place
         {
             Name = "St Mary's",
             Type = PlaceType.Parish,
             OwnerPlaceId = placeId,
-        });
+        }, TestContext.Current.CancellationToken);
         var squareMediaId = await archive.Repository.AddMediaAsync(new MediaItem
         {
             Title = "Village square",
@@ -306,7 +306,7 @@ public class SqliteArchiveRepositoryTests
             DateText = "1908",
             Thumbnail = [1, 2, 3],
             AddedUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-        });
+        }, TestContext.Current.CancellationToken);
         var registerMediaId = await archive.Repository.AddMediaAsync(new MediaItem
         {
             Title = "Church register",
@@ -314,7 +314,7 @@ public class SqliteArchiveRepositoryTests
             Type = MediaType.Document,
             DateText = "1881",
             AddedUtc = new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc),
-        });
+        }, TestContext.Current.CancellationToken);
 
         await archive.Repository.AddAttachmentAsync(new MediaAttachment
         {
@@ -322,15 +322,15 @@ public class SqliteArchiveRepositoryTests
             LinkType = MediaLinkType.Place,
             TargetId = placeId,
             Caption = "The market before the war",
-        });
+        }, TestContext.Current.CancellationToken);
         await archive.Repository.AddAttachmentAsync(new MediaAttachment
         {
             MediaItemId = registerMediaId,
             LinkType = MediaLinkType.Place,
             TargetId = detailId,
-        });
+        }, TestContext.Current.CancellationToken);
 
-        var page = await archive.Repository.GetPlacesPageAsync();
+        var page = await archive.Repository.GetPlacesPageAsync(TestContext.Current.CancellationToken);
 
         var placeMedia = Assert.Single(page.MediaLinks[placeId]);
         Assert.Equal(squareMediaId, placeMedia.MediaItemId);
@@ -347,25 +347,25 @@ public class SqliteArchiveRepositoryTests
     [Fact]
     public async Task GetPeoplePageAsync_ReturnsWebsiteLinksByPerson()
     {
-        await using var archive = await TestArchive.CreateAsync();
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
 
         var personId = await archive.Repository.SavePersonAsync(new Person
         {
             GivenName = "Arthur",
             Surname = "Ashford",
-        });
+        }, TestContext.Current.CancellationToken);
         var siteId = await archive.Repository.AddWebsiteAsync(new Website
         {
             Name = "Family site",
             Url = "https://example.com/family",
             PostDate = "1902",
-        });
+        }, TestContext.Current.CancellationToken);
         var subPageId = await archive.Repository.AddWebsiteAsync(new Website
         {
             Name = "Story page",
             Url = "https://example.com/family/story",
             OwnerSiteId = siteId,
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.True(await archive.Repository.AddWebsiteAttachmentAsync(new WebsiteAttachment
         {
@@ -373,15 +373,15 @@ public class SqliteArchiveRepositoryTests
             LinkType = MediaLinkType.Person,
             TargetId = personId,
             Caption = "Main family page",
-        }));
+        }, TestContext.Current.CancellationToken));
         Assert.True(await archive.Repository.AddWebsiteAttachmentAsync(new WebsiteAttachment
         {
             WebsiteId = subPageId,
             LinkType = MediaLinkType.Person,
             TargetId = personId,
-        }));
+        }, TestContext.Current.CancellationToken));
 
-        var page = await archive.Repository.GetPeoplePageAsync();
+        var page = await archive.Repository.GetPeoplePageAsync(TestContext.Current.CancellationToken);
         var links = page.WebsiteLinks[personId];
 
         Assert.Equal(2, links.Count);
@@ -399,15 +399,15 @@ public class SqliteArchiveRepositoryTests
     [Fact]
     public async Task GetFamiliesPageAsync_ReturnsWebsiteLinksByFamily()
     {
-        await using var archive = await TestArchive.CreateAsync();
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
 
         var familyId = await archive.Repository.SaveFamilyAsync(
             new Family { MarriageDate = "1902" },
-            Array.Empty<FamilyChildLink>());
+            Array.Empty<FamilyChildLink>(), TestContext.Current.CancellationToken);
         var websiteId = await archive.Repository.AddWebsiteAsync(new Website
         {
             Url = "https://example.com/wedding",
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.True(await archive.Repository.AddWebsiteAttachmentAsync(new WebsiteAttachment
         {
@@ -415,9 +415,9 @@ public class SqliteArchiveRepositoryTests
             LinkType = MediaLinkType.Family,
             TargetId = familyId,
             Caption = "Wedding announcement",
-        }));
+        }, TestContext.Current.CancellationToken));
 
-        var page = await archive.Repository.GetFamiliesPageAsync();
+        var page = await archive.Repository.GetFamiliesPageAsync(TestContext.Current.CancellationToken);
         var link = Assert.Single(page.WebsiteLinks[familyId]);
 
         Assert.Equal(websiteId, link.WebsiteId);
@@ -429,44 +429,44 @@ public class SqliteArchiveRepositoryTests
     [Fact]
     public async Task GetPlacesPageAsync_ReturnsWebsiteLinksForPlacesAndDetails()
     {
-        await using var archive = await TestArchive.CreateAsync();
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
 
         var placeId = await archive.Repository.SavePlaceAsync(new Place
         {
             Name = "Ashford",
             Type = PlaceType.Town,
-        });
+        }, TestContext.Current.CancellationToken);
         var detailId = await archive.Repository.SavePlaceAsync(new Place
         {
             Name = "St Mary's",
             Type = PlaceType.Parish,
             OwnerPlaceId = placeId,
-        });
+        }, TestContext.Current.CancellationToken);
         var townWebsiteId = await archive.Repository.AddWebsiteAsync(new Website
         {
             Name = "Town council",
             Url = "https://example.com/ashford",
-        });
+        }, TestContext.Current.CancellationToken);
         var parishWebsiteId = await archive.Repository.AddWebsiteAsync(new Website
         {
             Name = "Parish site",
             Url = "https://example.com/stmarys",
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.True(await archive.Repository.AddWebsiteAttachmentAsync(new WebsiteAttachment
         {
             WebsiteId = townWebsiteId,
             LinkType = MediaLinkType.Place,
             TargetId = placeId,
-        }));
+        }, TestContext.Current.CancellationToken));
         Assert.True(await archive.Repository.AddWebsiteAttachmentAsync(new WebsiteAttachment
         {
             WebsiteId = parishWebsiteId,
             LinkType = MediaLinkType.Place,
             TargetId = detailId,
-        }));
+        }, TestContext.Current.CancellationToken));
 
-        var page = await archive.Repository.GetPlacesPageAsync();
+        var page = await archive.Repository.GetPlacesPageAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(townWebsiteId, Assert.Single(page.WebsiteLinks[placeId]).WebsiteId);
         Assert.Equal(parishWebsiteId, Assert.Single(page.WebsiteLinks[detailId]).WebsiteId);
@@ -475,19 +475,19 @@ public class SqliteArchiveRepositoryTests
     [Fact]
     public async Task AddAttachmentAsync_ReportsDuplicateLinks()
     {
-        await using var archive = await TestArchive.CreateAsync();
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
 
         var personId = await archive.Repository.SavePersonAsync(new Person
         {
             GivenName = "Ada",
             Surname = "Lovelace",
-        });
+        }, TestContext.Current.CancellationToken);
         var mediaId = await archive.Repository.AddMediaAsync(new MediaItem
         {
             Title = "Portrait",
             FilePath = "photos/portrait.jpg",
             Type = MediaType.Image,
-        });
+        }, TestContext.Current.CancellationToken);
         var attachment = new MediaAttachment
         {
             MediaItemId = mediaId,
@@ -495,8 +495,8 @@ public class SqliteArchiveRepositoryTests
             TargetId = personId,
         };
 
-        var firstResult = await archive.Repository.AddAttachmentAsync(attachment);
-        var secondResult = await archive.Repository.AddAttachmentAsync(attachment);
+        var firstResult = await archive.Repository.AddAttachmentAsync(attachment, TestContext.Current.CancellationToken);
+        var secondResult = await archive.Repository.AddAttachmentAsync(attachment, TestContext.Current.CancellationToken);
 
         Assert.Equal(AttachmentAddResult.Added, firstResult);
         Assert.Equal(AttachmentAddResult.AlreadyLinked, secondResult);
@@ -505,19 +505,19 @@ public class SqliteArchiveRepositoryTests
     [Fact]
     public async Task AddTagAsync_IgnoresTagNamesThatOnlyDifferByCase()
     {
-        await using var archive = await TestArchive.CreateAsync();
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
 
         var mediaId = await archive.Repository.AddMediaAsync(new MediaItem
         {
             Title = "Portrait",
             FilePath = "photos/portrait.jpg",
             Type = MediaType.Image,
-        });
+        }, TestContext.Current.CancellationToken);
 
-        await archive.Repository.AddTagAsync(mediaId, "Portrait");
-        await archive.Repository.AddTagAsync(mediaId, "portrait");
+        await archive.Repository.AddTagAsync(mediaId, "Portrait", TestContext.Current.CancellationToken);
+        await archive.Repository.AddTagAsync(mediaId, "portrait", TestContext.Current.CancellationToken);
 
-        var library = await archive.Repository.GetLibraryAsync();
+        var library = await archive.Repository.GetLibraryAsync(TestContext.Current.CancellationToken);
         var media = Assert.Single(library.Media);
         Assert.Single(media.Tags);
     }
@@ -525,21 +525,27 @@ public class SqliteArchiveRepositoryTests
     [Fact]
     public async Task AddWebsiteAsync_TracksWebsiteUrls()
     {
-        await using var archive = await TestArchive.CreateAsync();
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
 
         var websiteId = await archive.Repository.AddWebsiteAsync(new Website
         {
             Url = "https://example.com/family",
             Name = "Family history",
-        });
+        }, TestContext.Current.CancellationToken);
 
-        Assert.True(await archive.Repository.WebsiteUrlExistsAsync("https://example.com/family"));
-        Assert.True(await archive.Repository.WebsiteUrlExistsAsync("https://example.com/family", exceptId: null));
+        Assert.True(await archive.Repository.WebsiteUrlExistsAsync(
+            "https://example.com/family",
+            cancellationToken: TestContext.Current.CancellationToken));
+        Assert.True(await archive.Repository.WebsiteUrlExistsAsync(
+            "https://example.com/family",
+            exceptId: null,
+            cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(await archive.Repository.WebsiteUrlExistsAsync(
             "https://example.com/family",
-            exceptId: websiteId));
+            exceptId: websiteId,
+            cancellationToken: TestContext.Current.CancellationToken));
 
-        var library = await archive.Repository.GetLibraryAsync();
+        var library = await archive.Repository.GetLibraryAsync(TestContext.Current.CancellationToken);
         var website = Assert.Single(library.Websites);
         Assert.Equal(websiteId, website.Id);
         Assert.Equal("Family history", website.Name);
