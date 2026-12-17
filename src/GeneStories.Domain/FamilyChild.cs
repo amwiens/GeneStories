@@ -14,6 +14,7 @@ public class FamilyChild
 
     public ChildRelationship Relationship { get; set; } = ChildRelationship.Biological;
     public string? Notes { get; set; }
+    public int SortOrder { get; set; }
 
     [NotMapped]
     public string RelationshipLabel => Relationship switch

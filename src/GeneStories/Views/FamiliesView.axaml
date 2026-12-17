@@ -281,10 +281,24 @@
                                     </StackPanel>
 
                                     <StackPanel Spacing="12">
-                                        <StackPanel Spacing="2">
-                                            <TextBlock Classes="section-label" Text="CHILDREN" />
-                                            <TextBlock Classes="caption" Text="{Binding ChildrenLabel}" />
-                                        </StackPanel>
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                            <StackPanel Spacing="2">
+                                                <TextBlock Classes="section-label" Text="CHILDREN" />
+                                                <TextBlock Classes="caption" Text="{Binding ChildrenLabel}" />
+                                            </StackPanel>
+                                            <Button Grid.Column="1"
+                                                    Classes="secondary"
+                                                    Padding="10,7"
+                                                    VerticalAlignment="Center"
+                                                    Command="{Binding $parent[UserControl].((vm:FamiliesViewModel)DataContext).EditChildrenOrderCommand}"
+                                                    IsVisible="{Binding $parent[UserControl].((vm:FamiliesViewModel)DataContext).CanEditChildrenOrder}"
+                                                    ToolTip.Tip="Edit children order">
+                                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                                    <Path Classes="icon small" Data="M7 16V4m0 0L3 8m4-4 4 4m6 0v12m0 0 4-4m-4 4-4-4" />
+                                                    <TextBlock Text="Order" FontSize="12" />
+                                                </StackPanel>
+                                            </Button>
+                                        </Grid>
 
                                         <ItemsControl ItemsSource="{Binding Children}">
                                             <ItemsControl.ItemTemplate>

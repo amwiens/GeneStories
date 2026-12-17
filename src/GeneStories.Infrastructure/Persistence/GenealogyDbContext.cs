@@ -77,6 +77,7 @@ public class GenealogyDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasIndex(fc => new { fc.FamilyId, fc.ChildId }).IsUnique();
+            entity.HasIndex(fc => new { fc.FamilyId, fc.SortOrder });
         });
 
         modelBuilder.Entity<Place>(entity =>
