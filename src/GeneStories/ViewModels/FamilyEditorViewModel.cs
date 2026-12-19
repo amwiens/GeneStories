@@ -63,7 +63,7 @@ public partial class FamilyEditorViewModel : ObservableObject
         Children = new ObservableCollection<ChildLinkEditorViewModel>();
         if (family is not null)
         {
-            foreach (var child in family.Children.OrderBy(child => child.Id))
+            foreach (var child in family.Children.OrderBy(child => child.SortOrder).ThenBy(child => child.Id))
             {
                 AddChildRow(child.ChildId, child.Relationship);
             }

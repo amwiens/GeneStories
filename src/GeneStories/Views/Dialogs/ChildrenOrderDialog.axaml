@@ -1,0 +1,99 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:GeneStories.ViewModels"
+        x:Class="GeneStories.Views.Dialogs.ChildrenOrderDialog"
+        x:DataType="vm:ChildrenOrderEditorViewModel"
+        Width="560"
+        Height="560"
+        MinWidth="460"
+        MinHeight="420"
+        CanResize="True"
+        ShowInTaskbar="False"
+        WindowDecorations="None"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource GsSurfaceBrush}"
+        FontFamily="{DynamicResource GsBodyFont}">
+
+    <Border BorderBrush="{DynamicResource GsWindowBorderBrush}" BorderThickness="1">
+        <Grid RowDefinitions="Auto,*,Auto">
+
+            <Border Grid.Row="0" Height="52" Padding="22,0,12,0" PointerPressed="OnHeaderPressed">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Path Classes="icon small accent"
+                          Data="M7 16V4m0 0L3 8m4-4 4 4m6 0v12m0 0 4-4m-4 4-4-4"
+                          Margin="0,0,12,0" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Text="Edit children order"
+                                   FontFamily="{DynamicResource GsDisplayFont}" FontSize="20" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource GsTextPrimaryBrush}" />
+                        <TextBlock Classes="caption" Text="{Binding FamilyName}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Classes="caption close" Click="OnCancelClick" ToolTip.Tip="Close">
+                        <Path Classes="icon small" Stroke="{DynamicResource GsTextSecondaryBrush}" Data="M18 6 6 18 M6 6l12 12" />
+                    </Button>
+                </Grid>
+            </Border>
+            <Border Grid.Row="0" Height="1" VerticalAlignment="Bottom" Background="{DynamicResource GsBorderBrush}" />
+
+            <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="28,24,28,22" ColumnSpacing="14">
+                <Grid RowDefinitions="Auto,*" RowSpacing="10">
+                    <TextBlock Classes="caption" Text="Select a child and use the arrows to change the order." TextWrapping="Wrap" />
+                    <Border Grid.Row="1" Classes="inset" Padding="0" ClipToBounds="True">
+                        <ListBox ItemsSource="{Binding Items}"
+                                 SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
+                                 Background="Transparent"
+                                 BorderThickness="0">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ChildOrderItemViewModel">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="10,8">
+                                        <Border Width="34" Height="34" CornerRadius="12" Background="{DynamicResource GsAccentSoftBrush}">
+                                            <TextBlock Text="{Binding Initials}"
+                                                       FontFamily="{DynamicResource GsDisplayFont}"
+                                                       FontSize="11"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource GsAccentBrush}"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding ChildName}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource GsTextPrimaryBrush}" />
+                                            <TextBlock Text="{Binding RelationshipLabel}" Classes="caption" FontSize="10.5" />
+                                            <TextBlock Text="{Binding Lifespan}" Classes="caption" FontSize="10.5" />
+                                            <WrapPanel ItemSpacing="10">
+                                                <TextBlock Text="{Binding BirthDateLabel}" Classes="caption" FontSize="10" />
+                                                <TextBlock Text="{Binding DeathDateLabel}" Classes="caption" FontSize="10" />
+                                            </WrapPanel>
+                                        </StackPanel>
+                                        <Path Grid.Column="2" Classes="icon small" Data="M8 6h.01M8 12h.01M8 18h.01M16 6h.01M16 12h.01M16 18h.01" Opacity="0.45" VerticalAlignment="Center" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
+                </Grid>
+
+                <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
+                    <Button Classes="secondary" Width="44" Height="44" Padding="0" Command="{Binding MoveUpCommand}" ToolTip.Tip="Move up">
+                        <Path Classes="icon" Data="m18 15-6-6-6 6" />
+                    </Button>
+                    <Button Classes="secondary" Width="44" Height="44" Padding="0" Command="{Binding MoveDownCommand}" ToolTip.Tip="Move down">
+                        <Path Classes="icon" Data="m6 9 6 6 6-6" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <Border Grid.Row="2" BorderBrush="{DynamicResource GsBorderBrush}" BorderThickness="0,1,0,0" Padding="28,15" Background="{DynamicResource GsSurfaceAltBrush}">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                    <TextBlock Classes="caption" VerticalAlignment="Center" Text="This order is saved for the family record." />
+                    <Button Grid.Column="1" Classes="ghost" Content="Cancel" Click="OnCancelClick" />
+                    <Button Grid.Column="2" Classes="primary" MinWidth="120" Click="OnSaveClick" IsEnabled="{Binding CanSave}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Path Classes="icon small" Stroke="{DynamicResource GsAccentTextBrush}" Data="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z M17 21v-8H7v8 M7 3v5h8" />
+                            <TextBlock Text="Save order" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

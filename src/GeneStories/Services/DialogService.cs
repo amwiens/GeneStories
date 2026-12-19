@@ -123,6 +123,12 @@ public sealed class DialogService
         return await dialog.ShowDialog<bool>(Owner);
     }
 
+    public async Task<bool> ShowChildrenOrderDialogAsync(ChildrenOrderEditorViewModel editor)
+    {
+        var dialog = new ChildrenOrderDialog { DataContext = editor };
+        return await dialog.ShowDialog<bool>(Owner);
+    }
+
     public async Task<bool> ShowAddMediaDialogAsync(AddMediaDialogViewModel editor)
     {
         var dialog = new MediaEditorDialog { DataContext = editor };

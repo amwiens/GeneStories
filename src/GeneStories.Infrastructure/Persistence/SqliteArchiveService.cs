@@ -175,6 +175,7 @@ public sealed class SqliteArchiveService : IArchiveService
                 if (tables.Count == 0)
                     await probe.Database.EnsureCreatedAsync(cancellationToken);
 
+                await EnsureSchemaUpdatesAsync(probe, cancellationToken);
                 await BackfillMediaThumbnailsAsync(probe, cancellationToken);
 
                 var info = await probe.ArchiveInfo.FirstOrDefaultAsync(cancellationToken);
@@ -195,6 +196,44 @@ public sealed class SqliteArchiveService : IArchiveService
         catch (Exception ex)
         {
             return OperationResult.Fail($"The archive could not be opened.\n\n{ex.Message}");
+        }
+    }
+
+    private static async Task EnsureSchemaUpdatesAsync(GenealogyDbContext db, CancellationToken cancellationToken)
+    {
+        await EnsureFamilyChildSortOrderAsync(db, cancellationToken);
+    }
+
+    private static async Task EnsureFamilyChildSortOrderAsync(GenealogyDbContext db, CancellationToken cancellationToken)
+    {
+        var columns = await db.Database
+            .SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('FamilyChildren')")
+            .ToListAsync(cancellationToken);
+
+        if (columns.Count == 0 || columns.Contains("SortOrder", StringComparer.OrdinalIgnoreCase))
+            return;
+
+        await db.Database.ExecuteSqlRawAsync(
+            "ALTER TABLE FamilyChildren ADD COLUMN SortOrder INTEGER NOT NULL DEFAULT 0;",
+            cancellationToken);
+
+        var familyIds = await db.Database
+            .SqlQueryRaw<int>("SELECT DISTINCT FamilyId AS Value FROM FamilyChildren ORDER BY FamilyId")
+            .ToListAsync(cancellationToken);
+
+        foreach (var familyId in familyIds)
+        {
+            var childIds = await db.Database
+                .SqlQueryRaw<int>("SELECT Id AS Value FROM FamilyChildren WHERE FamilyId = {0} ORDER BY Id", familyId)
+                .ToListAsync(cancellationToken);
+
+            for (var index = 0; index < childIds.Count; index++)
+            {
+                var childRowId = childIds[index];
+                await db.Database.ExecuteSqlAsync(
+                    $"UPDATE FamilyChildren SET SortOrder = {index} WHERE Id = {childRowId}",
+                    cancellationToken);
+            }
         }
     }
 

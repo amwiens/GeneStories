@@ -58,6 +58,7 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection))]
+    [NotifyPropertyChangedFor(nameof(CanEditChildrenOrder))]
     public partial Family? SelectedFamily { get; set; }
 
     [ObservableProperty]
@@ -88,6 +89,7 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
     public partial string WebsiteLinkSummary { get; set; } = "No websites";
 
     public bool HasSelection => SelectedFamily is not null;
+    public bool CanEditChildrenOrder => SelectedFamily?.Children.Count > 1;
 
     public async Task LoadAsync()
     {
@@ -198,6 +200,7 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
 
     partial void OnSelectedFamilyChanged(Family? value)
     {
+        OnPropertyChanged(nameof(CanEditChildrenOrder));
         RefreshFamilyMedia();
         RefreshWebsiteLinks();
     }
@@ -283,6 +286,37 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
         await SaveEditorAsync(editor);
     }
 
+    [RelayCommand]
+    private async Task EditChildrenOrderAsync()
+    {
+        if (SelectedFamily is null || SelectedFamily.Children.Count < 2)
+            return;
+
+        var family = _allFamilies.FirstOrDefault(f => f.Id == SelectedFamily.Id) ?? SelectedFamily;
+        var editor = new ChildrenOrderEditorViewModel(family);
+        if (!await _dialogs.ShowChildrenOrderDialogAsync(editor))
+            return;
+
+        var childLinks = editor.Items
+            .Select((item, index) => new FamilyChildLink(item.ChildId, item.Relationship, index))
+            .ToList();
+
+        try
+        {
+            await _repository.SaveFamilyAsync(family, childLinks);
+
+            var selectedId = family.Id;
+            await LoadAsync();
+            SelectedFamily = Families.FirstOrDefault(f => f.Id == selectedId);
+            _toasts.Success("Children order saved", family.DisplayName);
+            _events.NotifyChanged();
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync("Could not save children order", ex.Message);
+        }
+    }
+
     private async Task SaveEditorAsync(FamilyEditorViewModel editor)
     {
         if (!editor.CanSave)
@@ -292,7 +326,7 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
         }
 
         var childLinks = editor.BuildChildLinks()
-            .Select(link => new FamilyChildLink(link.ChildId, link.Relationship))
+            .Select((link, index) => new FamilyChildLink(link.ChildId, link.Relationship, index))
             .ToList();
 
         try

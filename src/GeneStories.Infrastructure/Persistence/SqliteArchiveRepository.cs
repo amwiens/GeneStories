@@ -130,6 +130,14 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             .OrderBy(family => family.Id)
             .ToListAsync(cancellationToken);
 
+        foreach (var family in families)
+        {
+            family.Children = family.Children
+                .OrderBy(child => child.SortOrder)
+                .ThenBy(child => child.Id)
+                .ToList();
+        }
+
         var familyThumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Family, cancellationToken);
         var personThumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Person, cancellationToken);
         var mediaLinks = await GetMediaLinksAsync(db, MediaLinkType.Family, cancellationToken);
@@ -384,13 +392,21 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         if (existingChildren.Count > 0)
             db.FamilyChildren.RemoveRange(existingChildren);
 
-        foreach (var link in children.DistinctBy(child => child.ChildId))
+        var orderedChildren = children
+            .Where(child => child.ChildId > 0)
+            .GroupBy(child => child.ChildId)
+            .Select(group => group.Last())
+            .ToList();
+
+        for (var index = 0; index < orderedChildren.Count; index++)
         {
+            var link = orderedChildren[index];
             db.FamilyChildren.Add(new FamilyChild
             {
                 FamilyId = target.Id,
                 ChildId = link.ChildId,
                 Relationship = link.Relationship,
+                SortOrder = index,
             });
         }
 
