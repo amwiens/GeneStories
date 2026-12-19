@@ -31,7 +31,7 @@
             <Border Classes="card" Padding="0" ClipToBounds="True">
                 <Grid RowDefinitions="Auto,*">
 
-                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="14,14,14,10">
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10" Margin="14,14,14,10">
                         <Border Classes="search-shell">
                             <Grid>
                                 <Path Classes="icon small"
@@ -54,6 +54,12 @@
                                   Width="150"
                                   ItemsSource="{Binding FilterOptions}"
                                   SelectedItem="{Binding SelectedFilter, Mode=TwoWay}" />
+                        <ComboBox Grid.Column="3"
+                                  Classes="compact"
+                                  Width="120"
+                                  ToolTip.Tip="Sort by"
+                                  ItemsSource="{Binding SortOptions}"
+                                  SelectedItem="{Binding SelectedSort, Mode=TwoWay}" />
                     </Grid>
 
                     <Grid Grid.Row="1">
