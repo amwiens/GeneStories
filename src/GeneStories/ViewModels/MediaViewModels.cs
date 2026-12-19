@@ -216,7 +216,7 @@ public sealed partial class MediaCardViewModel : ObservableObject, IDisposable
     public string FileName => Item.FileName;
     public string TypeLabel => Item.TypeLabel;
     public string ExtensionLabel => Item.ExtensionLabel;
-    public string AddedLabel => Item.AddedUtc.ToLocalTime().ToString("d MMM yyyy");
+    public string DateLabel => string.IsNullOrWhiteSpace(Item.DateText) ? "No date" : Item.DateText.Trim();
     public bool FileExists => Item.FileExists;
     public Bitmap? Thumbnail { get; }
 

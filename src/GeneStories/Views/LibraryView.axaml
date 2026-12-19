@@ -101,8 +101,8 @@
                                                                TextTrimming="CharacterEllipsis"
                                                                Foreground="{DynamicResource GsTextPrimaryBrush}" />
                                                     <StackPanel Orientation="Horizontal" Spacing="5">
-                                                        <TextBlock Classes="caption" FontSize="10" Text="{Binding AddedLabel}" />
-                                                        <TextBlock Classes="caption" FontSize="10" Text="Â·" />
+                                                        <TextBlock Classes="caption" FontSize="10" Text="{Binding DateLabel}" />
+                                                        <TextBlock Classes="caption" FontSize="10" Text="·" />
                                                         <TextBlock Classes="caption" FontSize="10" Text="{Binding AttachmentLabel}" />
                                                     </StackPanel>
                                                     <TextBlock Text="{Binding FileName}"
