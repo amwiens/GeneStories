@@ -39,7 +39,7 @@
               <TextBlock Classes="section-label" Text="DETAILS"/>
               <Grid ColumnDefinitions="1.4*,0.6*" ColumnSpacing="12"><StackPanel Spacing="4"><TextBlock Classes="field-label" Text="Title"/><TextBlock Classes="body" Text="{Binding Library.Editor.Title}" TextWrapping="Wrap"/></StackPanel><StackPanel Grid.Column="1" Spacing="4"><TextBlock Classes="field-label" Text="Type"/><TextBlock Classes="body" Text="{Binding Library.Editor.TypeLabel}"/></StackPanel></Grid>
               <StackPanel Spacing="4"><TextBlock Classes="field-label" Text="Date"/><TextBlock Classes="body" Text="{Binding Library.Editor.DateText, TargetNullValue=No date recorded.}" TextWrapping="Wrap"/></StackPanel>
-              <StackPanel Spacing="4"><TextBlock Classes="field-label" Text="Description"/><TextBlock Classes="body" Text="{Binding Library.Editor.Description, TargetNullValue=No description.}" TextWrapping="Wrap"/></StackPanel>
+              <StackPanel Spacing="4"><TextBlock Classes="field-label" Text="Description"/><SelectableTextBlock Classes="body" Text="{Binding Library.Editor.Description, TargetNullValue=No description.}" TextWrapping="Wrap"/></StackPanel>
             </StackPanel>
             <StackPanel Spacing="10">
               <TextBlock Classes="section-label" Text="TAGS"/>
