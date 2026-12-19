@@ -74,8 +74,8 @@
                                     <DataTemplate x:DataType="vm:MediaCardViewModel">
                                         <Button Classes="media-card"
                                                 Classes.selected="{Binding IsSelected}"
-                                                Command="{Binding SelectCommand}"
-                                                DoubleTapped="OnCardDoubleTapped"
+                                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).OpenDetailsCommand}"
+                                                CommandParameter="{Binding}"
                                                 Margin="0,0,10,10"
                                                 ToolTip.Tip="{Binding Item.FilePath}">
                                             <Grid RowDefinitions="132,*">
