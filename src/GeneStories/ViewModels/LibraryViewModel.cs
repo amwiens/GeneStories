@@ -34,6 +34,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
     private List<PlaceOption> _placeDetailTargets = new() { PlaceOption.None };
     private List<MediaOption> _mediaTargets = new() { MediaOption.None };
     private Dictionary<int, IReadOnlyList<LinkedWebsite>> _mediaWebsiteLinks = new();
+    private IReadOnlyList<string> _tagSuggestions = Array.Empty<string>();
     private int? _selectedMediaId;
     private int? _selectedWebsiteId;
     private bool _isDetailsOpen;
@@ -162,6 +163,14 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
             }
             HasWebsites = WebsiteCards.Count > 0;
 
+            _tagSuggestions = data.Media
+                .SelectMany(item => item.Tags)
+                .Select(tag => tag.Name.Trim())
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
             RebuildTagFilters(data.Media);
             ApplyFilter();
 
@@ -206,7 +215,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         if (_isDetailsOpen)
             value.LoadViewerImage();
 
-        var editor = new MediaEditorViewModel(value.Item, RemoveAttachmentAsync, TogglePrimaryAttachmentAsync, RemoveTagAsync)
+        var editor = new MediaEditorViewModel(value.Item, RemoveAttachmentAsync, TogglePrimaryAttachmentAsync, RemoveTagAsync, _tagSuggestions)
         {
             PersonTargets = _personTargets,
             FamilyTargets = _familyTargets,

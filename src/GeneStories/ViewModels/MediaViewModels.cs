@@ -67,7 +67,8 @@ public sealed partial class MediaEditorViewModel : ObservableObject
         MediaItem item,
         Func<AttachmentViewModel, Task> removeAttachment,
         Func<AttachmentViewModel, Task> togglePrimaryAttachment,
-        Func<TagViewModel, Task> removeTag)
+        Func<TagViewModel, Task> removeTag,
+        IReadOnlyList<string>? tagSuggestions = null)
     {
         Id = item.Id;
         Title = item.Title;
@@ -86,6 +87,7 @@ public sealed partial class MediaEditorViewModel : ObservableObject
             item.Tags
                 .OrderBy(tag => tag.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(tag => new TagViewModel(tag, removeTag)));
+        TagSuggestions = tagSuggestions ?? Array.Empty<string>();
         SelectedAttachmentKind = OptionLists.AttachmentKinds[0];
         SelectedPerson = PersonOption.None;
         SelectedFamily = FamilyOption.None;
@@ -102,6 +104,7 @@ public sealed partial class MediaEditorViewModel : ObservableObject
     public IReadOnlyList<AttachmentKindOption> AttachmentKinds => OptionLists.AttachmentKinds;
     public ObservableCollection<AttachmentViewModel> Attachments { get; }
     public ObservableCollection<TagViewModel> Tags { get; }
+    public IReadOnlyList<string> TagSuggestions { get; }
     public bool HasTags => Tags.Count > 0;
 
     [ObservableProperty]
