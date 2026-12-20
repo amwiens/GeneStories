@@ -624,6 +624,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
             matches = matches.Where(card =>
                 card.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 (card.Item.Description?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (card.Item.Content?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
                 card.Item.FileName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 card.Item.Tags.Any(item =>
                     item.Name.Contains(query, StringComparison.OrdinalIgnoreCase)) ||
