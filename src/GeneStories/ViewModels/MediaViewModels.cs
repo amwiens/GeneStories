@@ -73,6 +73,7 @@ public sealed partial class MediaEditorViewModel : ObservableObject
         Id = item.Id;
         Title = item.Title;
         Description = item.Description ?? string.Empty;
+        Content = item.Content ?? string.Empty;
         DateText = item.DateText ?? string.Empty;
         SelectedType = OptionLists.MediaTypeFor(item.Type);
         FilePath = item.FilePath;
@@ -114,6 +115,12 @@ public sealed partial class MediaEditorViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string Description { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasContent))]
+    public partial string Content { get; set; } = string.Empty;
+
+    public bool HasContent => !string.IsNullOrWhiteSpace(Content);
 
     [ObservableProperty]
     public partial string DateText { get; set; }
@@ -189,6 +196,7 @@ public sealed partial class MediaEditorViewModel : ObservableObject
     {
         item.Title = Title.Trim();
         item.Description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim();
+        item.Content = string.IsNullOrWhiteSpace(Content) ? null : Content.Trim();
         item.Type = SelectedType.Value;
     }
 

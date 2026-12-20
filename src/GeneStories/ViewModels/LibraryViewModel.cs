@@ -732,6 +732,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
                 Title = editor.Title.Trim(),
                 DateText = string.IsNullOrWhiteSpace(editor.DateText) ? null : editor.DateText.Trim(),
                 Description = string.IsNullOrWhiteSpace(editor.Description) ? null : editor.Description.Trim(),
+                Content = string.IsNullOrWhiteSpace(editor.Content) ? null : editor.Content.Trim(),
                 FilePath = storedPath,
                 Type = editor.SelectedType.Value,
                 Thumbnail = ShouldCreateThumbnail(editor.SelectedType.Value, storedPath)

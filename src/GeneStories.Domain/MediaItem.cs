@@ -9,6 +9,7 @@ public class MediaItem
 
     public string Title { get; set; } = string.Empty;
     public string? Description { get; set; }
+    public string? Content { get; set; }
     public string? DateText { get; set; }
     public string FilePath { get; set; } = string.Empty;
     public MediaType Type { get; set; } = MediaType.Image;

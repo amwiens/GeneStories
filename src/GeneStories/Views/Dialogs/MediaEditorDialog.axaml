@@ -79,6 +79,13 @@
                     <TextBox Classes="multiline" Height="100"
                              PlaceholderText="What does this photograph, letter or recording show?"
                              Text="{Binding Description, Mode=TwoWay}" />
+                </StackPanel>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="field-label" Text="Content (optional)" />
+                    <TextBox Classes="multiline" Height="100"
+                             PlaceholderText="Transcription, extracted text or other content for this item"
+                             Text="{Binding Content, Mode=TwoWay}" />
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="0,2,0,0">
                         <Button Classes="secondary" Command="{Binding OcrImageCommand}" IsEnabled="{Binding CanOcr}">
                             <StackPanel Orientation="Horizontal" Spacing="8">

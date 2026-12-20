@@ -202,6 +202,21 @@ public sealed class SqliteArchiveService : IArchiveService
     private static async Task EnsureSchemaUpdatesAsync(GenealogyDbContext db, CancellationToken cancellationToken)
     {
         await EnsureFamilyChildSortOrderAsync(db, cancellationToken);
+        await EnsureMediaContentColumnAsync(db, cancellationToken);
+    }
+
+    private static async Task EnsureMediaContentColumnAsync(GenealogyDbContext db, CancellationToken cancellationToken)
+    {
+        var columns = await db.Database
+            .SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('MediaItems')")
+            .ToListAsync(cancellationToken);
+
+        if (columns.Contains("Content", StringComparer.OrdinalIgnoreCase))
+            return;
+
+        await db.Database.ExecuteSqlRawAsync(
+            "ALTER TABLE MediaItems ADD COLUMN Content TEXT NULL;",
+            cancellationToken);
     }
 
     private static async Task EnsureFamilyChildSortOrderAsync(GenealogyDbContext db, CancellationToken cancellationToken)

@@ -471,6 +471,7 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         {
             Title = item.Title,
             Description = item.Description,
+            Content = item.Content,
             DateText = item.DateText,
             FilePath = item.FilePath,
             Type = item.Type,
@@ -492,6 +493,7 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
 
         target.Title = item.Title;
         target.Description = item.Description;
+        target.Content = item.Content;
         target.DateText = item.DateText;
         target.Type = item.Type;
         target.Thumbnail = item.Thumbnail;
