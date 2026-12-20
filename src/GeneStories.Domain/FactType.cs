@@ -23,6 +23,12 @@ public class FactType
 
     public string Sentence { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Built-in fact types ship with the app and cannot be deleted. The flag itself
+    /// is assigned on creation and is not exposed in the editor.
+    /// </summary>
+    public bool IsBuiltIn { get; set; }
+
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedUtc { get; set; } = DateTime.UtcNow;
 

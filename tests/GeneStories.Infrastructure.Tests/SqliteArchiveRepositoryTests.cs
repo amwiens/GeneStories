@@ -581,6 +581,7 @@ public class SqliteArchiveRepositoryTests
         Assert.True(factType.UsesDate);
         Assert.True(factType.UsesPlace);
         Assert.Equal("{0} was born on {1} in {2}.", factType.Sentence);
+        Assert.False(factType.IsBuiltIn);
         Assert.Equal(created, factType.CreatedUtc);
     }
 
@@ -631,6 +632,41 @@ public class SqliteArchiveRepositoryTests
 
         var page = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
         Assert.DoesNotContain(page.FactTypes, factType => factType.Id == factTypeId);
+    }
+
+    [Fact]
+    public async Task DeleteFactTypeAsync_RejectsBuiltInDefinitions()
+    {
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
+        var page = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
+        var builtIn = page.FactTypes.First(factType => factType.Name == "Birth");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            archive.Repository.DeleteFactTypeAsync(builtIn.Id, TestContext.Current.CancellationToken));
+
+        var updatedPage = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
+        Assert.Contains(updatedPage.FactTypes, factType => factType.Id == builtIn.Id);
+    }
+
+    [Fact]
+    public async Task SaveFactTypeAsync_UpdatesBuiltInDefinitionsButKeepsTheBuiltInFlag()
+    {
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
+        var page = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
+        var builtIn = page.FactTypes.First(factType => factType.Name == "Birth");
+        var createdUtc = builtIn.CreatedUtc;
+        builtIn.Abbreviation = "NBORN";
+        builtIn.Sentence = "[person] was newly born.";
+        builtIn.IsBuiltIn = false;
+
+        await archive.Repository.SaveFactTypeAsync(builtIn, TestContext.Current.CancellationToken);
+
+        var updatedPage = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
+        var updated = Assert.Single(updatedPage.FactTypes, factType => factType.Id == builtIn.Id);
+        Assert.True(updated.IsBuiltIn);
+        Assert.Equal("NBORN", updated.Abbreviation);
+        Assert.Equal("[person] was newly born.", updated.Sentence);
+        Assert.Equal(createdUtc, updated.CreatedUtc);
     }
 
     [Fact]

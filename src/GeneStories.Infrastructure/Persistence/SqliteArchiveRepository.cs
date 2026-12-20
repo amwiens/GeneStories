@@ -280,11 +280,17 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         FactType target;
         if (factType.Id == 0)
         {
-            target = new FactType { CreatedUtc = factType.CreatedUtc };
+            target = new FactType
+            {
+                CreatedUtc = factType.CreatedUtc,
+                // User-created fact types are never built-in.
+                IsBuiltIn = false,
+            };
             db.FactTypes.Add(target);
         }
         else
         {
+            // Load the tracked entity so IsBuiltIn remains unchanged; the editor never supplies it.
             target = await db.FactTypes.FirstAsync(existing => existing.Id == factType.Id, cancellationToken);
         }
 
@@ -299,6 +305,9 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         var factType = await db.FactTypes.FirstOrDefaultAsync(existing => existing.Id == factTypeId, cancellationToken);
         if (factType is null)
             return;
+
+        if (factType.IsBuiltIn)
+            throw new InvalidOperationException("Built-in fact types cannot be deleted.");
 
         db.FactTypes.Remove(factType);
         await db.SaveChangesAsync(cancellationToken);
@@ -832,6 +841,7 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         target.UsesDate = source.UsesDate;
         target.UsesPlace = source.UsesPlace;
         target.Sentence = source.Sentence;
+        // The built-in flag is only assigned when the row is created.
         target.UpdatedUtc = source.UpdatedUtc;
     }
 }

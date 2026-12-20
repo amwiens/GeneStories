@@ -3,82 +3,22 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GeneStories.Infrastructure.Persistence;
 
+internal sealed record BuiltInFactTypeKey(FactRecordType RecordType, string Name, string GedcomTag);
+
 /// <summary>
 /// Built-in fact types supplied when the FactTypes table is first created.
-/// The rows are kept as tab-separated text so the event definitions can be
-/// reviewed in the same shape used by the original GEDCOM-based data set.
+/// Definitions are written as explicit entities so new defaults can be added
+/// without maintaining a separate text format.
 /// </summary>
 internal static class FactTypeSeedData
 {
-    // Record type, name, abbreviation, GEDCOM tag, uses value, uses date,
-    // uses place, sentence. Record type 0 is a person event and 1 is a family event.
-    private const string Rows = """
-        0	Birth	Birth	BIRT	0	1	1	[person] was born< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Death	Death	DEAT	1	1	1	[person] died< [Desc]>< [Date]>< [person:Age]>< [PlaceDetails]>< [Place]>.
-        0	Christen	Chr	CHR	0	1	1	[person] was christened< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Burial	Burial	BURI	0	1	1	[person] was buried< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Cremation	Cremation	CREM	0	1	1	[person] was cremated< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Adoption	Adoption	ADOP	0	1	1	[person] was adopted< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Baptism	Baptism	BAPM	0	1	1	[person] was baptized< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Bar Mitzvah	Bar Mitzvah	BARM	0	1	1	[person] celebrated his bar mitzvah< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Bas Mitzvah	Bas Mitzvah	BASM	0	1	1	[person] celebrated her bas mitzvah< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Blessing	Blessing	BLES	0	1	1	[person] was blessed< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Christen (adult)	Chr (adult)	CHRA	0	1	1	[person] was christened< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Confirmation	Confirmation	CONF	0	1	1	[person] was confirmed< [Date]>< [PlaceDetails]>< [Place]>.
-        0	First communion	First comm	FCOM	0	1	1	[person] received first communion< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Ordination	Ordination	ORDN	0	1	1	[person] was ordained< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Naturalization	Naturalization	NATU	0	1	1	[person] was naturalized< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Emigration	Emigration	EMIG	0	1	1	[person] emigrated< [Date]>< from [Place:plain]>< [PlaceDetails]>.
-        0	Immigration	Immigration	IMMI	0	1	1	[person] immigrated< [Date]>< to [Place:plain]>< [PlaceDetails]>.
-        0	Census	Census	CENS	0	1	1	[person] appeared in the census< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Probate	Probate	PROB	0	1	1	[person] had [person:hisher] estate probated< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Will	Will	WILL	0	1	1	[person] signed a will< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Graduation	Graduation	GRAD	0	1	1	[person] graduated< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Retirement	Retirement	RETI	0	1	1	[person] retired< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Description	Description	DSCR	1	1	1	[person] was described as [Desc]< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Education	Education	EDUC	1	1	1	[person] was educated < [Desc]>< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Nationality	Nationality	NATI	1	1	1	[person] was [Desc]< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Occupation	Occupation	OCCU	1	1	1	[date] [person] was [Desc:A]< [PlaceDetails]>< [Place]>.
-        0	Property	Property	PROP	1	1	1	[person] owned [Desc]< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Religion	Religion	RELI	1	1	1	[person] was [Desc]< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Residence	Residence	RESI	1	1	1	[person] lived< [Desc]>< [PlaceDetails]>< [Place]>< [Date]>.
-        0	Soc Sec No	SSN	SSN	1	0	0	[person] had Social Security Number [Desc].
-        0	LDS Baptism	LDS Bapt	BAPL	0	1	1	[person] was baptized into the LDS Church< [Date]>< [PlaceDetails]>< [Place]>.
-        0	LDS Endowment	LDS Endow	ENDL	0	1	1	[person] was endowed< [Date]>< [PlaceDetails]>< [Place]>.
-        0	LDS Seal to parents	LDS SealPar	SLGC	0	1	1	[person] was sealed to [person:hisher] parents< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Ancestral File Number	AFN	AFN	1	0	0	[person] has Ancestral File Number [Desc].
-        0	Reference No	Ref #	REFN	1	0	0	[person] has reference number [Desc].
-        0	Caste	Caste	CAST	1	1	1	[person] was associated with [Desc]< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Title (Nobility)	Title	TITL	1	1	1	[person] held the title of [Desc]< [Date]>< [PlaceDetails]>< [Place]>.
-        0	LDS Confirmation	LDS Conf	CONL	0	1	1	[person] was confirmed a member of the LDS Church< [Date]>< [PlaceDetails]>< [Place]>.
-        0	LDS Initiatory	LDS Init	WAC	0	1	1	[person] received LDS initiatory< [Date]>< [PlaceDetails]>< [Place]>.
-        1	Marriage	Marriage	MARR	0	1	1	[couple] <#Couple#was|were> married< [Date]>< [PlaceDetails]>< [Place]>.
-        1	Annulment	Annulment	ANUL	0	1	1	[couple] had their marriage annulled< [Date]>< [PlaceDetails]>< [Place]>.
-        1	Divorce	Divorce	DIV	0	1	1	[couple] <#Couple#was|were> divorced< [Date]>< [PlaceDetails]>< [Place]>.
-        1	Divorce filed	Div. filed	DIVF	0	1	1	[couple] filed for divorce< [Date]>< [PlaceDetails]>< [Place]>.
-        1	Engagement	Engagement	ENGA	0	1	1	[couple] <#Couple#was|were> engaged< [Date]>< [PlaceDetails]>< [Place]>.
-        1	Marriage Bann	Marr Bann	MARB	0	1	1	[couple] had marriage banns published< [Date]>< [PlaceDetails]>< [Place]>.
-        1	Marriage Contract	Marr Contract	MARC	0	1	1	[couple] signed a marriage contract< [Date]>< [PlaceDetails]>< [Place]>.
-        1	Marriage License	Marr Lic	MARL	0	1	1	[couple] obtained a marriage license< [Date]>< [PlaceDetails]>< [Place]>.
-        1	Marriage Settlement	Marr Settlement	MARS	0	1	1	[couple] obtained a marriage settlement< [Date]>< [PlaceDetails]>< [Place]>.
-        1	LDS Seal to spouse	LDS SealSp	SLGS	0	1	1	[couple] were sealed together< [Date]>< [PlaceDetails]>< [Place]>.
-        1	Residence (family)	Residence (fam)	RESI	1	1	1	[couple] lived < [Desc]>< [PlaceDetails]>< [Place]>< [Date]>.
-        1	Census (family)	Census (fam)	CENS	0	1	1	[couple] appeared in the census< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Degree	Degree	EVEN	1	1	1	[person] received a< [desc]> degree< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Military	Military	EVEN	1	1	1	[person] served in the military< [Desc]>< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Mission	Mission	EVEN	1	1	1	[person] served a mission< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Stillborn	Stillborn	EVEN	0	1	1	[person] was stillborn< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Illness	Illness	EVEN	1	1	1	[person] was ill< with [Desc]>< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Living	Living	EVEN	0	1	1	[person] was living< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Election	Elected	EVEN	1	1	1	[person] was elected< as [Desc]>< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Excommunication	Excomm	EVEN	0	1	1	[person] was excommunicated< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Namesake	Namesake	EVEN	1	1	1	[person] was named after [Desc]< [Date]>< [PlaceDetails]>< [Place]>.
-        1	Separation	Separation	EVEN	0	1	1	[couple] were separated< [Date]>< [PlaceDetails]>< [Place]>.
-        0	Alternate name	Alt. Name	EVEN	0	1	0	[person] was also known as [Desc]< [Date]>.
-        0	DNA test	DNA	_DNA	0	1	0	[person] had a DNA test performed< [Date]>.
-        0	Association	Association	EVEN	1	1	1	
-        0	Miscellaneous	Misc	EVEN	1	1	1	[person]< [Desc]>< [Date]>< [PlaceDetails]>< [Place]>.
-        """;
+    /// <summary>
+    /// Keys used to identify the shipped defaults when upgrading older archives.
+    /// </summary>
+    public static IReadOnlyList<BuiltInFactTypeKey> BuiltInKeys { get; } =
+        CreateDefaultFactTypes(DateTime.UnixEpoch)
+            .Select(factType => new BuiltInFactTypeKey(factType.RecordType, factType.Name, factType.GedcomTag))
+            .ToList();
 
     /// <summary>
     /// Adds the default definitions only while the table is being initialized.
@@ -90,37 +30,239 @@ internal static class FactTypeSeedData
             return;
 
         var timestamp = DateTime.UtcNow;
-        db.FactTypes.AddRange(ParseRows(timestamp));
+        db.FactTypes.AddRange(CreateDefaultFactTypes(timestamp));
         await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>
-    /// Converts the tab-separated definitions into entities for persistence.
+    /// Creates the standard event vocabulary in the supplied order.
     /// </summary>
-    private static IEnumerable<FactType> ParseRows(DateTime timestamp)
+    private static IEnumerable<FactType> CreateDefaultFactTypes(DateTime timestamp)
     {
-        foreach (var line in Rows.Split('\n'))
+        yield return Create(
+            FactRecordType.Person, "Birth", "Birth", "BIRT", false, true, true,
+            "[person] was born< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Death", "Death", "DEAT", true, true, true,
+            "[person] died< [Desc]>< [Date]>< [person:Age]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Christen", "Chr", "CHR", false, true, true,
+            "[person] was christened< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Burial", "Burial", "BURI", false, true, true,
+            "[person] was buried< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Cremation", "Cremation", "CREM", false, true, true,
+            "[person] was cremated< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Adoption", "Adoption", "ADOP", false, true, true,
+            "[person] was adopted< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Baptism", "Baptism", "BAPM", false, true, true,
+            "[person] was baptized< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Bar Mitzvah", "Bar Mitzvah", "BARM", false, true, true,
+            "[person] celebrated his bar mitzvah< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Bas Mitzvah", "Bas Mitzvah", "BASM", false, true, true,
+            "[person] celebrated her bas mitzvah< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Blessing", "Blessing", "BLES", false, true, true,
+            "[person] was blessed< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Christen (adult)", "Chr (adult)", "CHRA", false, true, true,
+            "[person] was christened< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Confirmation", "Confirmation", "CONF", false, true, true,
+            "[person] was confirmed< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "First communion", "First comm", "FCOM", false, true, true,
+            "[person] received first communion< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Ordination", "Ordination", "ORDN", false, true, true,
+            "[person] was ordained< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Naturalization", "Naturalization", "NATU", false, true, true,
+            "[person] was naturalized< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Emigration", "Emigration", "EMIG", false, true, true,
+            "[person] emigrated< [Date]>< from [Place:plain]>< [PlaceDetails]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Immigration", "Immigration", "IMMI", false, true, true,
+            "[person] immigrated< [Date]>< to [Place:plain]>< [PlaceDetails]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Census", "Census", "CENS", false, true, true,
+            "[person] appeared in the census< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Probate", "Probate", "PROB", false, true, true,
+            "[person] had [person:hisher] estate probated< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Will", "Will", "WILL", false, true, true,
+            "[person] signed a will< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Graduation", "Graduation", "GRAD", false, true, true,
+            "[person] graduated< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Retirement", "Retirement", "RETI", false, true, true,
+            "[person] retired< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Description", "Description", "DSCR", true, true, true,
+            "[person] was described as [Desc]< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Education", "Education", "EDUC", true, true, true,
+            "[person] was educated < [Desc]>< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Nationality", "Nationality", "NATI", true, true, true,
+            "[person] was [Desc]< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Occupation", "Occupation", "OCCU", true, true, true,
+            "[date] [person] was [Desc:A]< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Property", "Property", "PROP", true, true, true,
+            "[person] owned [Desc]< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Religion", "Religion", "RELI", true, true, true,
+            "[person] was [Desc]< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Residence", "Residence", "RESI", true, true, true,
+            "[person] lived< [Desc]>< [PlaceDetails]>< [Place]>< [Date]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Soc Sec No", "SSN", "SSN", true, false, false,
+            "[person] had Social Security Number [Desc].", timestamp);
+        yield return Create(
+            FactRecordType.Person, "LDS Baptism", "LDS Bapt", "BAPL", false, true, true,
+            "[person] was baptized into the LDS Church< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "LDS Endowment", "LDS Endow", "ENDL", false, true, true,
+            "[person] was endowed< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "LDS Seal to parents", "LDS SealPar", "SLGC", false, true, true,
+            "[person] was sealed to [person:hisher] parents< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Ancestral File Number", "AFN", "AFN", true, false, false,
+            "[person] has Ancestral File Number [Desc].", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Reference No", "Ref #", "REFN", true, false, false,
+            "[person] has reference number [Desc].", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Caste", "Caste", "CAST", true, true, true,
+            "[person] was associated with [Desc]< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Title (Nobility)", "Title", "TITL", true, true, true,
+            "[person] held the title of [Desc]< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "LDS Confirmation", "LDS Conf", "CONL", false, true, true,
+            "[person] was confirmed a member of the LDS Church< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "LDS Initiatory", "LDS Init", "WAC", false, true, true,
+            "[person] received LDS initiatory< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Family, "Marriage", "Marriage", "MARR", false, true, true,
+            "[couple] <#Couple#was|were> married< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Family, "Annulment", "Annulment", "ANUL", false, true, true,
+            "[couple] had their marriage annulled< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Family, "Divorce", "Divorce", "DIV", false, true, true,
+            "[couple] <#Couple#was|were> divorced< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Family, "Divorce filed", "Div. filed", "DIVF", false, true, true,
+            "[couple] filed for divorce< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Family, "Engagement", "Engagement", "ENGA", false, true, true,
+            "[couple] <#Couple#was|were> engaged< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Family, "Marriage Bann", "Marr Bann", "MARB", false, true, true,
+            "[couple] had marriage banns published< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Family, "Marriage Contract", "Marr Contract", "MARC", false, true, true,
+            "[couple] signed a marriage contract< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Family, "Marriage License", "Marr Lic", "MARL", false, true, true,
+            "[couple] obtained a marriage license< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Family, "Marriage Settlement", "Marr Settlement", "MARS", false, true, true,
+            "[couple] obtained a marriage settlement< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Family, "LDS Seal to spouse", "LDS SealSp", "SLGS", false, true, true,
+            "[couple] were sealed together< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Family, "Residence (family)", "Residence (fam)", "RESI", true, true, true,
+            "[couple] lived < [Desc]>< [PlaceDetails]>< [Place]>< [Date]>.", timestamp);
+        yield return Create(
+            FactRecordType.Family, "Census (family)", "Census (fam)", "CENS", false, true, true,
+            "[couple] appeared in the census< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Degree", "Degree", "EVEN", true, true, true,
+            "[person] received a< [desc]> degree< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Military", "Military", "EVEN", true, true, true,
+            "[person] served in the military< [Desc]>< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Mission", "Mission", "EVEN", true, true, true,
+            "[person] served a mission< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Stillborn", "Stillborn", "EVEN", false, true, true,
+            "[person] was stillborn< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Illness", "Illness", "EVEN", true, true, true,
+            "[person] was ill< with [Desc]>< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Living", "Living", "EVEN", false, true, true,
+            "[person] was living< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Election", "Elected", "EVEN", true, true, true,
+            "[person] was elected< as [Desc]>< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Excommunication", "Excomm", "EVEN", false, true, true,
+            "[person] was excommunicated< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Namesake", "Namesake", "EVEN", true, true, true,
+            "[person] was named after [Desc]< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Family, "Separation", "Separation", "EVEN", false, true, true,
+            "[couple] were separated< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Alternate name", "Alt. Name", "EVEN", false, true, false,
+            "[person] was also known as [Desc]< [Date]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "DNA test", "DNA", "_DNA", false, true, false,
+            "[person] had a DNA test performed< [Date]>.", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Association", "Association", "EVEN", true, true, true,
+            "", timestamp);
+        yield return Create(
+            FactRecordType.Person, "Miscellaneous", "Misc", "EVEN", true, true, true,
+            "[person]< [Desc]>< [Date]>< [PlaceDetails]>< [Place]>.", timestamp);
+    }
+
+    /// <summary>
+    /// Builds one built-in fact type with the shared creation and update timestamp.
+    /// </summary>
+    private static FactType Create(
+        FactRecordType recordType,
+        string name,
+        string abbreviation,
+        string gedcomTag,
+        bool usesValue,
+        bool usesDate,
+        bool usesPlace,
+        string sentence,
+        DateTime timestamp)
+    {
+        return new FactType
         {
-            if (string.IsNullOrWhiteSpace(line))
-                continue;
-
-            var fields = line.TrimEnd('\r').Split('\t');
-            if (fields.Length != 8)
-                throw new FormatException($"A default fact type row has {fields.Length} fields instead of 8.");
-
-            yield return new FactType
-            {
-                RecordType = fields[0] == "1" ? FactRecordType.Family : FactRecordType.Person,
-                Name = fields[1],
-                Abbreviation = fields[2],
-                GedcomTag = fields[3],
-                UsesValue = fields[4] == "1",
-                UsesDate = fields[5] == "1",
-                UsesPlace = fields[6] == "1",
-                Sentence = fields[7],
-                CreatedUtc = timestamp,
-                UpdatedUtc = timestamp,
-            };
-        }
+            RecordType = recordType,
+            Name = name,
+            Abbreviation = abbreviation,
+            GedcomTag = gedcomTag,
+            UsesValue = usesValue,
+            UsesDate = usesDate,
+            UsesPlace = usesPlace,
+            Sentence = sentence,
+            IsBuiltIn = true,
+            CreatedUtc = timestamp,
+            UpdatedUtc = timestamp,
+        };
     }
 }

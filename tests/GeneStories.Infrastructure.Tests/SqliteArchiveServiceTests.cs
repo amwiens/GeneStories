@@ -43,6 +43,8 @@ public class SqliteArchiveServiceTests
         Assert.True(birth.UsesDate);
         Assert.True(birth.UsesPlace);
         Assert.Equal("[person] was born< [Date]>< [PlaceDetails]>< [Place]>.", birth.Sentence);
+        Assert.True(birth.IsBuiltIn);
+        Assert.All(page.FactTypes, factType => Assert.True(factType.IsBuiltIn));
 
         var socialSecurity = Assert.Single(page.FactTypes, factType => factType.Name == "Soc Sec No");
         Assert.True(socialSecurity.UsesValue);
@@ -155,10 +157,15 @@ public class SqliteArchiveServiceTests
     public async Task OpenAsync_DoesNotReseedFactTypesAfterTheyAreCleared()
     {
         await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
-        var seeded = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
 
-        foreach (var factType in seeded.FactTypes)
-            await archive.Repository.DeleteFactTypeAsync(factType.Id, TestContext.Current.CancellationToken);
+        // Simulate an archive where the fact type table exists but is intentionally empty.
+        await using (var connection = new SqliteConnection($"Data Source={archive.Path};Pooling=False"))
+        {
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+            await using var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM FactTypes;";
+            await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
 
         archive.Service.Close();
         var reopened = new SqliteArchiveService(archive.State, new NullThumbnailService());
@@ -168,6 +175,31 @@ public class SqliteArchiveServiceTests
         Assert.True(result.Success, result.Error);
         var reopenedPage = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
         Assert.Empty(reopenedPage.FactTypes);
+    }
+
+    [Fact]
+    public async Task OpenAsync_AddsIsBuiltInColumnAndMarksSeededRowsInAnExistingArchive()
+    {
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
+
+        // Simulate an archive created before the built-in flag existed.
+        await using (var connection = new SqliteConnection($"Data Source={archive.Path};Pooling=False"))
+        {
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+            await using var command = connection.CreateCommand();
+            command.CommandText = "ALTER TABLE FactTypes DROP COLUMN IsBuiltIn;";
+            await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
+        archive.Service.Close();
+        var reopened = new SqliteArchiveService(archive.State, new NullThumbnailService());
+
+        var result = await reopened.OpenAsync(archive.Path, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.Error);
+        var page = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(65, page.FactTypes.Count);
+        Assert.All(page.FactTypes, factType => Assert.True(factType.IsBuiltIn));
     }
 
     private sealed class NullThumbnailService : IThumbnailService

@@ -146,6 +146,7 @@ public class GenealogyDbContext : DbContext
             entity.Property(f => f.Abbreviation).HasMaxLength(20);
             entity.Property(f => f.GedcomTag).HasMaxLength(20);
             entity.Property(f => f.Sentence).HasMaxLength(500);
+            entity.Property(f => f.IsBuiltIn).HasDefaultValue(false);
             entity.HasIndex(f => new { f.RecordType, f.Name });
         });
 

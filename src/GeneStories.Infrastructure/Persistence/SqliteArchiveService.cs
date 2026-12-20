@@ -176,6 +176,7 @@ public sealed class SqliteArchiveService : IArchiveService
                     UsesValue INTEGER NOT NULL DEFAULT 0,
                     UsesDate INTEGER NOT NULL DEFAULT 0,
                     UsesPlace INTEGER NOT NULL DEFAULT 0,
+                    IsBuiltIn INTEGER NOT NULL DEFAULT 0,
                     Sentence TEXT NOT NULL DEFAULT '',
                     CreatedUtc TEXT NOT NULL DEFAULT '',
                     UpdatedUtc TEXT NOT NULL DEFAULT ''
@@ -183,12 +184,51 @@ public sealed class SqliteArchiveService : IArchiveService
                 """,
                 cancellationToken);
         }
+        else
+        {
+            await EnsureFactTypeIsBuiltInColumnAsync(db, cancellationToken);
+        }
 
         await db.Database.ExecuteSqlRawAsync(
             "CREATE INDEX IF NOT EXISTS IX_FactTypes_RecordType_Name ON FactTypes (RecordType, Name);",
             cancellationToken);
 
         return !tableAlreadyExists;
+    }
+
+    /// <summary>
+    /// Archives created before the built-in flag existed need the column added and
+    /// the shipped defaults marked so they remain non-deletable.
+    /// </summary>
+    private static async Task EnsureFactTypeIsBuiltInColumnAsync(
+        GenealogyDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var columns = await db.Database
+            .SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('FactTypes')")
+            .ToListAsync(cancellationToken);
+
+        if (columns.Contains("IsBuiltIn", StringComparer.OrdinalIgnoreCase))
+            return;
+
+        await db.Database.ExecuteSqlRawAsync(
+            "ALTER TABLE FactTypes ADD COLUMN IsBuiltIn INTEGER NOT NULL DEFAULT 0;",
+            cancellationToken);
+
+        // Mark the shipped defaults as built-in when they already exist in the archive.
+        foreach (var key in FactTypeSeedData.BuiltInKeys)
+        {
+            var recordType = (int)key.RecordType;
+            var name = key.Name;
+            var gedcomTag = key.GedcomTag;
+            await db.Database.ExecuteSqlAsync(
+                $"""
+                UPDATE FactTypes
+                SET IsBuiltIn = 1
+                WHERE RecordType = {recordType} AND Name = {name} AND GedcomTag = {gedcomTag}
+                """,
+                cancellationToken);
+        }
     }
 
     private static async Task EnsureMediaContentColumnAsync(GenealogyDbContext db, CancellationToken cancellationToken)

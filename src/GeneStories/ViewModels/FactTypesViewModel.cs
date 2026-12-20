@@ -50,6 +50,8 @@ public partial class FactTypesViewModel : ViewModelBase, IArchivePage
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection))]
+    [NotifyPropertyChangedFor(nameof(CanEditSelection))]
+    [NotifyPropertyChangedFor(nameof(CanDeleteSelection))]
     public partial FactType? SelectedFactType { get; set; }
 
     [ObservableProperty]
@@ -69,6 +71,8 @@ public partial class FactTypesViewModel : ViewModelBase, IArchivePage
         "Add the events you record for people and families, such as births or marriages.";
 
     public bool HasSelection => SelectedFactType is not null;
+    public bool CanEditSelection => HasSelection;
+    public bool CanDeleteSelection => SelectedFactType is { IsBuiltIn: false };
 
     public async Task LoadAsync()
     {
@@ -218,6 +222,12 @@ public partial class FactTypesViewModel : ViewModelBase, IArchivePage
     {
         if (SelectedFactType is null)
             return;
+
+        if (SelectedFactType.IsBuiltIn)
+        {
+            _toasts.Show("Built-in fact type", "Built-in fact types can't be deleted.");
+            return;
+        }
 
         var factType = SelectedFactType;
         var confirmed = await _dialogs.ConfirmAsync(
