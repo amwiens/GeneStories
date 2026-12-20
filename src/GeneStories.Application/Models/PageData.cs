@@ -46,6 +46,11 @@ public sealed record PlacesPageData(
     IReadOnlyDictionary<int, IReadOnlyList<LinkedWebsite>> WebsiteLinks);
 
 /// <summary>
+/// Everything the fact types page needs for a single render.
+/// </summary>
+public sealed record FactTypesPageData(IReadOnlyList<FactType> FactTypes);
+
+/// <summary>
 /// Everything the library page needs for a single render.
 /// </summary>
 public sealed record LibraryData(

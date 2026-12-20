@@ -96,7 +96,7 @@
                         Background="{DynamicResource GsSidebarGradient}"
                         BorderBrush="{DynamicResource GsBorderBrush}"
                         BorderThickness="0,0,1,0">
-                    <Grid RowDefinitions="Auto,Auto,*,Auto">
+                    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto,*,Auto">
 
                         <Border Grid.Row="0" Classes="card-flat" Margin="14,16,14,8" Padding="13">
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="11">
@@ -162,7 +162,45 @@
                             </ListBox.ItemTemplate>
                         </ListBox>
 
-                        <StackPanel Grid.Row="3" Margin="16,10,16,16" Spacing="10">
+                        <TextBlock Grid.Row="3"
+                                   Classes="section-label"
+                                   Margin="24,12,0,4"
+                                   Text="TOOLS" />
+
+                        <ListBox Grid.Row="4"
+                                 Classes="nav-list"
+                                 ItemsSource="{Binding ToolNavigationItems}"
+                                 SelectedItem="{Binding SelectedToolNavigation, Mode=TwoWay}"
+                                 ItemContainerTheme="{StaticResource GsNavListItem}"
+                                 VerticalAlignment="Top"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:NavigationItem">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="11"
+                                          ToolTip.Tip="{Binding Hint}">
+                                        <Path Classes="icon" Data="{Binding Icon}" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding Label}"
+                                                   FontSize="13"
+                                                   FontWeight="Medium"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource GsTextPrimaryBrush}" />
+                                        <Border Grid.Column="2"
+                                                Classes="chip accent"
+                                                Padding="7,1"
+                                                CornerRadius="9"
+                                                IsVisible="{Binding HasBadge}">
+                                            <TextBlock Text="{Binding Badge}"
+                                                       FontSize="10"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource GsAccentBrush}" />
+                                        </Border>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <StackPanel Grid.Row="6" Margin="16,10,16,16" Spacing="10">
                             <Border Classes="divider" />
                             <TextBlock Text="{Binding ArchivePath}"
                                        Classes="caption"

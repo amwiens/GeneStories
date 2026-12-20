@@ -123,6 +123,12 @@ public sealed class DialogService
         return await dialog.ShowDialog<bool>(Owner);
     }
 
+    public async Task<bool> ShowFactTypeEditorAsync(FactTypeEditorViewModel editor)
+    {
+        var dialog = new FactTypeEditorDialog { DataContext = editor };
+        return await dialog.ShowDialog<bool>(Owner);
+    }
+
     public async Task<bool> ShowChildrenOrderDialogAsync(ChildrenOrderEditorViewModel editor)
     {
         var dialog = new ChildrenOrderDialog { DataContext = editor };

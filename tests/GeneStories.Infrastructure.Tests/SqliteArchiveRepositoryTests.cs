@@ -550,4 +550,102 @@ public class SqliteArchiveRepositoryTests
         Assert.Equal(websiteId, website.Id);
         Assert.Equal("Family history", website.Name);
     }
+
+    [Fact]
+    public async Task SaveFactTypeAsync_RoundTripsThroughTheFactTypesPage()
+    {
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
+        var created = new DateTime(2025, 1, 2, 10, 30, 0, DateTimeKind.Utc);
+
+        var factTypeId = await archive.Repository.SaveFactTypeAsync(new FactType
+        {
+            RecordType = FactRecordType.Person,
+            Name = "Custom Birth",
+            Abbreviation = "BORN",
+            GedcomTag = "BIRT",
+            UsesDate = true,
+            UsesPlace = true,
+            Sentence = "{0} was born on {1} in {2}.",
+            CreatedUtc = created,
+            UpdatedUtc = created,
+        }, TestContext.Current.CancellationToken);
+
+        var page = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
+
+        var factType = Assert.Single(page.FactTypes, candidate => candidate.Id == factTypeId);
+        Assert.Equal(FactRecordType.Person, factType.RecordType);
+        Assert.Equal("Custom Birth", factType.Name);
+        Assert.Equal("BORN", factType.Abbreviation);
+        Assert.Equal("BIRT", factType.GedcomTag);
+        Assert.False(factType.UsesValue);
+        Assert.True(factType.UsesDate);
+        Assert.True(factType.UsesPlace);
+        Assert.Equal("{0} was born on {1} in {2}.", factType.Sentence);
+        Assert.Equal(created, factType.CreatedUtc);
+    }
+
+    [Fact]
+    public async Task SaveFactTypeAsync_UpdatesTheExistingDefinition()
+    {
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
+        var created = new DateTime(2025, 1, 2, 10, 30, 0, DateTimeKind.Utc);
+        var factTypeId = await archive.Repository.SaveFactTypeAsync(new FactType
+        {
+            Name = "Custom Birth",
+            CreatedUtc = created,
+            UpdatedUtc = created,
+        }, TestContext.Current.CancellationToken);
+
+        await archive.Repository.SaveFactTypeAsync(new FactType
+        {
+            Id = factTypeId,
+            RecordType = FactRecordType.Family,
+            Name = "Custom Marriage",
+            Abbreviation = "MAR",
+            GedcomTag = "MARR",
+            UsesValue = true,
+            UsesDate = true,
+            UsesPlace = true,
+            Sentence = "{0} married {1}.",
+            UpdatedUtc = new DateTime(2025, 2, 3, 8, 0, 0, DateTimeKind.Utc),
+        }, TestContext.Current.CancellationToken);
+
+        var page = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
+
+        var factType = Assert.Single(page.FactTypes, candidate => candidate.Id == factTypeId);
+        Assert.Equal(FactRecordType.Family, factType.RecordType);
+        Assert.Equal("Custom Marriage", factType.Name);
+        Assert.Equal("MARR", factType.GedcomTag);
+        Assert.Equal("Value · Date · Place", factType.FieldsLabel);
+        Assert.Equal(created, factType.CreatedUtc);
+    }
+
+    [Fact]
+    public async Task DeleteFactTypeAsync_RemovesTheDefinition()
+    {
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
+        var factTypeId = await archive.Repository.SaveFactTypeAsync(
+            new FactType { Name = "Custom Burial" }, TestContext.Current.CancellationToken);
+
+        await archive.Repository.DeleteFactTypeAsync(factTypeId, TestContext.Current.CancellationToken);
+
+        var page = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(page.FactTypes, factType => factType.Id == factTypeId);
+    }
+
+    [Fact]
+    public async Task FactTypeNameExistsAsync_MatchesTheRecordTypeAndIgnoresTheEditedId()
+    {
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
+        var factTypeId = await archive.Repository.SaveFactTypeAsync(
+            new FactType { RecordType = FactRecordType.Person, Name = "Custom Unique" },
+            TestContext.Current.CancellationToken);
+
+        Assert.True(await archive.Repository.FactTypeNameExistsAsync(
+            FactRecordType.Person, "Custom Unique", cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(await archive.Repository.FactTypeNameExistsAsync(
+            FactRecordType.Family, "Custom Unique", cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(await archive.Repository.FactTypeNameExistsAsync(
+            FactRecordType.Person, "Custom Unique", exceptId: factTypeId, TestContext.Current.CancellationToken));
+    }
 }

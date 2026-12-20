@@ -91,6 +91,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             CloseArchiveAsync,
             RefreshShellAsync);
 
+        FactTypesPage = new FactTypesViewModel(archive, repository, dialogs, toasts, events);
+
         NavigationItems = new ObservableCollection<NavigationItem>
         {
             new("dashboard", "Overview", "Your archive at a glance", Icons.Dashboard),
@@ -99,6 +101,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             new("places", "Places", "The ground beneath the story", Icons.Place),
             new("library", "Library", "Photographs and keepsakes", Icons.Library),
             new("settings", "Settings", "Appearance and archive", Icons.Settings),
+        };
+
+        ToolNavigationItems = new ObservableCollection<NavigationItem>
+        {
+            new("factTypes", "Fact types", "Events for people and families", Icons.ListFilter),
         };
 
         IsDark = theme.IsDark;
@@ -124,7 +131,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public WebsiteDetailViewModel WebsiteDetailPage { get; }
     public WebsiteSubPageDetailViewModel WebsiteSubPageDetailPage { get; }
     public SettingsViewModel SettingsPage { get; }
+    public FactTypesViewModel FactTypesPage { get; }
     public ObservableCollection<NavigationItem> NavigationItems { get; }
+    public ObservableCollection<NavigationItem> ToolNavigationItems { get; }
     public ObservableCollection<RecentArchiveItemViewModel> RecentArchives { get; } = new();
 
     [ObservableProperty]
@@ -137,6 +146,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     [ObservableProperty]
     public partial NavigationItem? SelectedNavigation { get; set; }
+
+    [ObservableProperty]
+    public partial NavigationItem? SelectedToolNavigation { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WindowTitle))]
@@ -202,6 +214,25 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
         if (value.Key != "library")
             LibraryPage.CloseDetails();
+
+        // Keep a single highlighted item across both sidebar sections.
+        _suppressNavigation = true;
+        SelectedToolNavigation = null;
+        _suppressNavigation = false;
+
+        _ = LoadPageAsync(value);
+    }
+
+    partial void OnSelectedToolNavigationChanged(NavigationItem? value)
+    {
+        if (_suppressNavigation || value is null || !IsDatabaseOpen)
+            return;
+
+        LibraryPage.CloseDetails();
+
+        _suppressNavigation = true;
+        SelectedNavigation = null;
+        _suppressNavigation = false;
 
         _ = LoadPageAsync(value);
     }
@@ -286,6 +317,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         ArchiveInitials = "GS";
         _suppressNavigation = true;
         SelectedNavigation = null;
+        SelectedToolNavigation = null;
         CurrentPage = null;
         _suppressNavigation = false;
 
@@ -369,12 +401,15 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     private async Task NavigateToAsync(string key)
     {
-        var item = NavigationItems.FirstOrDefault(navigation => navigation.Key == key);
+        var item = NavigationItems
+            .Concat(ToolNavigationItems)
+            .FirstOrDefault(navigation => navigation.Key == key);
         if (item is null)
             return;
 
         _suppressNavigation = true;
-        SelectedNavigation = item;
+        SelectedNavigation = ToolNavigationItems.Contains(item) ? null : item;
+        SelectedToolNavigation = ToolNavigationItems.Contains(item) ? item : null;
         _suppressNavigation = false;
 
         await LoadPageAsync(item);
@@ -390,6 +425,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             "places" => PlacesPage,
             "library" => LibraryPage,
             "settings" => SettingsPage,
+            "factTypes" => FactTypesPage,
             _ => null,
         };
 

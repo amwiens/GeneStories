@@ -29,6 +29,11 @@ public static class Icons
     public static Geometry Settings { get; } = Parse(
         "M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6");
 
+    public static Geometry Wrench { get; } = Parse(
+        "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z");
+
+    public static Geometry ListFilter { get; } = Parse("M3 6h18 M7 12h14 M11 18h10");
+
     public static Geometry Plus { get; } = Parse("M5 12h14 M12 5v14");
     public static Geometry Search { get; } = Parse("M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z M21 21l-4.3-4.3");
     public static Geometry Database { get; } = Parse(

@@ -261,6 +261,62 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         return new LibraryData(people, families, places, media, websites, mediaWebsiteLinks);
     }
 
+    public async Task<FactTypesPageData> GetFactTypesPageAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+
+        var factTypes = await db.FactTypes.AsNoTracking()
+            .OrderBy(factType => factType.RecordType)
+            .ThenBy(factType => factType.Name)
+            .ToListAsync(cancellationToken);
+
+        return new FactTypesPageData(factTypes);
+    }
+
+    public async Task<int> SaveFactTypeAsync(FactType factType, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+
+        FactType target;
+        if (factType.Id == 0)
+        {
+            target = new FactType { CreatedUtc = factType.CreatedUtc };
+            db.FactTypes.Add(target);
+        }
+        else
+        {
+            target = await db.FactTypes.FirstAsync(existing => existing.Id == factType.Id, cancellationToken);
+        }
+
+        CopyFactType(factType, target);
+        await db.SaveChangesAsync(cancellationToken);
+        return target.Id;
+    }
+
+    public async Task DeleteFactTypeAsync(int factTypeId, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+        var factType = await db.FactTypes.FirstOrDefaultAsync(existing => existing.Id == factTypeId, cancellationToken);
+        if (factType is null)
+            return;
+
+        db.FactTypes.Remove(factType);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<bool> FactTypeNameExistsAsync(
+        FactRecordType recordType,
+        string name,
+        int? exceptId = null,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+        return await db.FactTypes.AsNoTracking().AnyAsync(factType =>
+            factType.RecordType == recordType &&
+            factType.Name == name &&
+            (!exceptId.HasValue || factType.Id != exceptId.Value), cancellationToken);
+    }
+
     private static async Task<IReadOnlyDictionary<int, byte[]>> GetPrimaryThumbnailsAsync(
         GenealogyDbContext db,
         MediaLinkType linkType,
@@ -763,6 +819,19 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         target.Longitude = source.Longitude;
         target.Address = source.Address;
         target.Notes = source.Notes;
+        target.UpdatedUtc = source.UpdatedUtc;
+    }
+
+    private static void CopyFactType(FactType source, FactType target)
+    {
+        target.RecordType = source.RecordType;
+        target.Name = source.Name;
+        target.Abbreviation = source.Abbreviation;
+        target.GedcomTag = source.GedcomTag;
+        target.UsesValue = source.UsesValue;
+        target.UsesDate = source.UsesDate;
+        target.UsesPlace = source.UsesPlace;
+        target.Sentence = source.Sentence;
         target.UpdatedUtc = source.UpdatedUtc;
     }
 }

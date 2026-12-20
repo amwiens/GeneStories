@@ -56,6 +56,9 @@ public sealed class SqliteArchiveService : IArchiveService
             await using var db = SqliteDbContextFactory.Create(path);
             await db.Database.EnsureCreatedAsync(cancellationToken);
 
+            // New archives get the standard event vocabulary before any sample data.
+            await FactTypeSeedData.SeedAsync(db, cancellationToken);
+
             if (seedSample)
             {
                 var libraryDirectory = Path.Combine(directory ?? string.Empty, "GeneStories Library");
@@ -140,6 +143,52 @@ public sealed class SqliteArchiveService : IArchiveService
     {
         await EnsureFamilyChildSortOrderAsync(db, cancellationToken);
         await EnsureMediaContentColumnAsync(db, cancellationToken);
+
+        if (await EnsureFactTypesTableAsync(db, cancellationToken))
+            await FactTypeSeedData.SeedAsync(db, cancellationToken);
+    }
+
+    /// <summary>
+    /// Older archives were created before fact types existed. EnsureCreated does not
+    /// add tables to an existing SQLite file, so create it explicitly on open and
+    /// report whether this call created the table so it can be seeded once.
+    /// </summary>
+    private static async Task<bool> EnsureFactTypesTableAsync(
+        GenealogyDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var tableCount = await db.Database
+            .SqlQueryRaw<int>(
+                "SELECT COUNT(*) AS Value FROM sqlite_master WHERE type = 'table' AND name = 'FactTypes'")
+            .SingleAsync(cancellationToken);
+        var tableAlreadyExists = tableCount > 0;
+
+        if (!tableAlreadyExists)
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                """
+                CREATE TABLE IF NOT EXISTS FactTypes (
+                    Id INTEGER NOT NULL CONSTRAINT PK_FactTypes PRIMARY KEY AUTOINCREMENT,
+                    RecordType INTEGER NOT NULL DEFAULT 0,
+                    Name TEXT NOT NULL DEFAULT '',
+                    Abbreviation TEXT NOT NULL DEFAULT '',
+                    GedcomTag TEXT NOT NULL DEFAULT '',
+                    UsesValue INTEGER NOT NULL DEFAULT 0,
+                    UsesDate INTEGER NOT NULL DEFAULT 0,
+                    UsesPlace INTEGER NOT NULL DEFAULT 0,
+                    Sentence TEXT NOT NULL DEFAULT '',
+                    CreatedUtc TEXT NOT NULL DEFAULT '',
+                    UpdatedUtc TEXT NOT NULL DEFAULT ''
+                );
+                """,
+                cancellationToken);
+        }
+
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE INDEX IF NOT EXISTS IX_FactTypes_RecordType_Name ON FactTypes (RecordType, Name);",
+            cancellationToken);
+
+        return !tableAlreadyExists;
     }
 
     private static async Task EnsureMediaContentColumnAsync(GenealogyDbContext db, CancellationToken cancellationToken)

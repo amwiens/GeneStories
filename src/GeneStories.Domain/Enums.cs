@@ -47,3 +47,12 @@ public enum ChildRelationship
     Step = 3,
     Unknown = 4,
 }
+
+/// <summary>
+/// The kind of record a fact type can be attached to.
+/// </summary>
+public enum FactRecordType
+{
+    Person = 0,
+    Family = 1,
+}

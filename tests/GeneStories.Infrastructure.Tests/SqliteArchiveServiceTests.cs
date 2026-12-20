@@ -1,6 +1,8 @@
 using GeneStories.Application.Abstractions;
+using GeneStories.Domain;
 using GeneStories.Infrastructure;
 using GeneStories.Infrastructure.Persistence;
+using Microsoft.Data.Sqlite;
 
 namespace GeneStories.Infrastructure.Tests;
 
@@ -23,6 +25,37 @@ public class SqliteArchiveServiceTests
         Assert.Equal(0, stats.Families);
         Assert.Equal(0, stats.Places);
         Assert.Equal(0, stats.Media);
+    }
+
+    [Fact]
+    public async Task CreateAsync_SeedsTheBuiltInFactTypes()
+    {
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
+
+        var page = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(65, page.FactTypes.Count);
+
+        var birth = Assert.Single(page.FactTypes, factType => factType.Name == "Birth");
+        Assert.Equal(FactRecordType.Person, birth.RecordType);
+        Assert.Equal("BIRT", birth.GedcomTag);
+        Assert.False(birth.UsesValue);
+        Assert.True(birth.UsesDate);
+        Assert.True(birth.UsesPlace);
+        Assert.Equal("[person] was born< [Date]>< [PlaceDetails]>< [Place]>.", birth.Sentence);
+
+        var socialSecurity = Assert.Single(page.FactTypes, factType => factType.Name == "Soc Sec No");
+        Assert.True(socialSecurity.UsesValue);
+        Assert.False(socialSecurity.UsesDate);
+        Assert.False(socialSecurity.UsesPlace);
+
+        var marriage = Assert.Single(page.FactTypes, factType => factType.Name == "Marriage");
+        Assert.Equal(FactRecordType.Family, marriage.RecordType);
+        Assert.Equal("MARR", marriage.GedcomTag);
+        Assert.Contains("<#Couple#was|were> married", marriage.Sentence);
+
+        var association = Assert.Single(page.FactTypes, factType => factType.Name == "Association");
+        Assert.Equal(string.Empty, association.Sentence);
     }
 
     [Fact]
@@ -86,6 +119,55 @@ public class SqliteArchiveServiceTests
         Assert.True(renamed);
         Assert.Equal("Renamed Archive", archive.Service.ArchiveName);
         Assert.Equal("Renamed Archive", archive.State.ArchiveName);
+    }
+
+    [Fact]
+    public async Task OpenAsync_AddsTheFactTypesTableToAnOlderArchive()
+    {
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
+
+        // Simulate an archive created before fact types were introduced.
+        await using (var connection = new SqliteConnection($"Data Source={archive.Path};Pooling=False"))
+        {
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+            await using var command = connection.CreateCommand();
+            command.CommandText = "DROP TABLE FactTypes;";
+            await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
+        archive.Service.Close();
+        var reopenedState = new ArchiveState();
+        var reopened = new SqliteArchiveService(reopenedState, new NullThumbnailService());
+
+        var result = await reopened.OpenAsync(archive.Path, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.Error);
+
+        var repository = new SqliteArchiveRepository(reopenedState);
+        var page = await repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(65, page.FactTypes.Count);
+        Assert.Contains(page.FactTypes, factType =>
+            factType.Name == "Burial" && factType.GedcomTag == "BURI");
+    }
+
+    [Fact]
+    public async Task OpenAsync_DoesNotReseedFactTypesAfterTheyAreCleared()
+    {
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
+        var seeded = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
+
+        foreach (var factType in seeded.FactTypes)
+            await archive.Repository.DeleteFactTypeAsync(factType.Id, TestContext.Current.CancellationToken);
+
+        archive.Service.Close();
+        var reopened = new SqliteArchiveService(archive.State, new NullThumbnailService());
+
+        var result = await reopened.OpenAsync(archive.Path, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.Error);
+        var reopenedPage = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
+        Assert.Empty(reopenedPage.FactTypes);
     }
 
     private sealed class NullThumbnailService : IThumbnailService

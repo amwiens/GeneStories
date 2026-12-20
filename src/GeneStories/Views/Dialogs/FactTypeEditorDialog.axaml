@@ -1,0 +1,115 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:GeneStories.ViewModels"
+        x:Class="GeneStories.Views.Dialogs.FactTypeEditorDialog"
+        x:DataType="vm:FactTypeEditorViewModel"
+        Width="620"
+        Height="600"
+        MinWidth="520"
+        MinHeight="480"
+        CanResize="True"
+        ShowInTaskbar="False"
+        WindowDecorations="None"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource GsSurfaceBrush}"
+        FontFamily="{DynamicResource GsBodyFont}">
+
+    <Border BorderBrush="{DynamicResource GsWindowBorderBrush}" BorderThickness="1">
+        <Grid RowDefinitions="Auto,*,Auto">
+
+            <Border Grid.Row="0" Height="52" Padding="22,0,12,0" PointerPressed="OnHeaderPressed">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Path Classes="icon small accent"
+                          Data="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M16 13H8 M16 17H8 M10 9H8"
+                          Margin="0,0,12,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding KindLabel}"
+                               FontFamily="{DynamicResource GsDisplayFont}" FontSize="20" FontWeight="SemiBold"
+                               Foreground="{DynamicResource GsTextPrimaryBrush}" VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Classes="caption close" Click="OnCancelClick" ToolTip.Tip="Close">
+                        <Path Classes="icon small" Stroke="{DynamicResource GsTextSecondaryBrush}" Data="M18 6 6 18 M6 6l12 12" />
+                    </Button>
+                </Grid>
+            </Border>
+            <Border Grid.Row="0" Height="1" VerticalAlignment="Bottom" Background="{DynamicResource GsBorderBrush}" />
+
+            <ScrollViewer Grid.Row="1">
+                <StackPanel Margin="28,24,28,22" Spacing="22">
+
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="15">
+                        <Border Classes="avatar large" Width="58" Height="58" CornerRadius="20">
+                            <TextBlock Text="{Binding Initial}" FontFamily="{DynamicResource GsDisplayFont}" FontSize="21"
+                                       FontWeight="SemiBold" Foreground="{DynamicResource GsAccentBrush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                            <TextBlock Classes="h2" Text="{Binding PreviewName}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="caption" Text="{Binding RecordTypeLabel}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Classes="divider" />
+
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="section-label" Text="IDENTITY" />
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="field-label" Text="Applies to" />
+                            <ComboBox ItemsSource="{Binding RecordTypes}"
+                                      SelectedItem="{Binding SelectedRecordType, Mode=TwoWay}"
+                                      HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="field-label" Text="Name" />
+                            <TextBox PlaceholderText="e.g. Birth" Text="{Binding Name, Mode=TwoWay}" />
+                        </StackPanel>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="field-label" Text="Abbreviation" />
+                                <TextBox PlaceholderText="e.g. BORN" Text="{Binding Abbreviation, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="6">
+                                <TextBlock Classes="field-label" Text="GEDCOM tag" />
+                                <TextBox PlaceholderText="e.g. BIRT" Text="{Binding GedcomTag, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                            <TextBlock Classes="section-label" Text="FIELDS" />
+                            <TextBlock Grid.Column="1" Classes="caption" Text="{Binding FieldSummary}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                            <CheckBox Content="Value" IsChecked="{Binding UsesValue, Mode=TwoWay}" />
+                            <CheckBox Grid.Column="1" Content="Date" IsChecked="{Binding UsesDate, Mode=TwoWay}" />
+                            <CheckBox Grid.Column="2" Content="Place" IsChecked="{Binding UsesPlace, Mode=TwoWay}" />
+                        </Grid>
+                        <TextBlock Classes="caption"
+                                   Text="Choose which details an event of this type can hold." />
+                    </StackPanel>
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="field-label" Text="Sentence" />
+                        <TextBox Classes="multiline" Height="110"
+                                 PlaceholderText="e.g. {0} was born on {1} in {2}"
+                                 Text="{Binding Sentence, Mode=TwoWay}" />
+                        <TextBlock Classes="caption"
+                                   Text="A template describing how this event reads in a story." />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <Border Grid.Row="2" BorderBrush="{DynamicResource GsBorderBrush}" BorderThickness="0,1,0,0" Padding="28,15" Background="{DynamicResource GsSurfaceAltBrush}">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                    <TextBlock Classes="caption" VerticalAlignment="Center" Text="{Binding ValidationMessage}" TextTrimming="CharacterEllipsis" />
+                    <Button Grid.Column="1" Classes="ghost" Content="Cancel" Click="OnCancelClick" />
+                    <Button Grid.Column="2" Classes="primary" MinWidth="120" Click="OnSaveClick" IsEnabled="{Binding CanSave}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Path Classes="icon small" Stroke="{DynamicResource GsAccentTextBrush}" Data="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z M17 21v-8H7v8 M7 3v5h8" />
+                            <TextBlock Text="Save fact type" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

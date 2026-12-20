@@ -19,6 +19,7 @@ public class GenealogyDbContext : DbContext
     public DbSet<MediaTag> MediaTags => Set<MediaTag>();
     public DbSet<Website> Websites => Set<Website>();
     public DbSet<WebsiteAttachment> WebsiteAttachments => Set<WebsiteAttachment>();
+    public DbSet<FactType> FactTypes => Set<FactType>();
     public DbSet<ArchiveInfo> ArchiveInfo => Set<ArchiveInfo>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -137,6 +138,15 @@ public class GenealogyDbContext : DbContext
         {
             entity.Property(t => t.Name).HasMaxLength(80);
             entity.HasIndex(t => new { t.MediaItemId, t.Name }).IsUnique();
+        });
+
+        modelBuilder.Entity<FactType>(entity =>
+        {
+            entity.Property(f => f.Name).HasMaxLength(120);
+            entity.Property(f => f.Abbreviation).HasMaxLength(20);
+            entity.Property(f => f.GedcomTag).HasMaxLength(20);
+            entity.Property(f => f.Sentence).HasMaxLength(500);
+            entity.HasIndex(f => new { f.RecordType, f.Name });
         });
 
         modelBuilder.Entity<ArchiveInfo>(entity =>

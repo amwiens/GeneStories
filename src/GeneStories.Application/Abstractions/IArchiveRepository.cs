@@ -18,6 +18,18 @@ public interface IArchiveRepository
 
     Task<LibraryData> GetLibraryAsync(CancellationToken cancellationToken = default);
 
+    Task<FactTypesPageData> GetFactTypesPageAsync(CancellationToken cancellationToken = default);
+
+    Task<int> SaveFactTypeAsync(FactType factType, CancellationToken cancellationToken = default);
+
+    Task DeleteFactTypeAsync(int factTypeId, CancellationToken cancellationToken = default);
+
+    Task<bool> FactTypeNameExistsAsync(
+        FactRecordType recordType,
+        string name,
+        int? exceptId = null,
+        CancellationToken cancellationToken = default);
+
     Task<int> SavePersonAsync(Person person, CancellationToken cancellationToken = default);
 
     Task DeletePersonAsync(int personId, CancellationToken cancellationToken = default);
