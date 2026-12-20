@@ -705,17 +705,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
 
         try
         {
-            string storedPath;
-            try
-            {
-                // Imports are copied beside the archive so the archive stays portable.
-                storedPath = await _archive.StoreMediaFileAsync(editor.FilePath);
-            }
-            catch (Exception ex)
-            {
-                await _dialogs.ShowErrorAsync("Could not copy file", ex.Message);
-                return;
-            }
+            var storedPath = Path.GetFullPath(editor.FilePath);
 
             if (await _repository.MediaPathExistsAsync(storedPath))
             {

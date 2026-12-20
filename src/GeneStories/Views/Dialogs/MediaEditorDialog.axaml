@@ -36,7 +36,7 @@
 
             <StackPanel Grid.Row="1" Margin="28,24,28,10" Spacing="18">
                 <TextBlock Classes="body" TextWrapping="Wrap"
-                           Text="Choose a photograph, document, recording or film to copy into this archive's library."
+                           Text="Choose a photograph, document, recording or film to link to this archive. The file stays in its current location."
                            IsVisible="{Binding !IsEditing}" />
 
                 <StackPanel Spacing="8" IsVisible="{Binding !IsEditing}">

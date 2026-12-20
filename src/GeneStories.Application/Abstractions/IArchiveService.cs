@@ -29,6 +29,4 @@ public interface IArchiveService
     Task<bool> RenameAsync(string name, CancellationToken cancellationToken = default);
 
     Task<OperationResult> BackupAsync(string destinationPath, CancellationToken cancellationToken = default);
-
-    Task<string> StoreMediaFileAsync(string sourcePath, CancellationToken cancellationToken = default);
 }

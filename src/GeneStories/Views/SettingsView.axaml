@@ -124,7 +124,7 @@
                                            TextTrimming="CharacterEllipsis"
                                            ToolTip.Tip="{Binding ArchivePath}" />
                                 <TextBlock Text="{Binding ArchiveSizeLabel}" Classes="caption" FontSize="10" />
-                                <TextBlock Text="Keepsakes are copied to"
+                                <TextBlock Text="Sample keepsakes folder"
                                            Classes="caption"
                                            FontSize="10"
                                            Margin="0,6,0,0" />
