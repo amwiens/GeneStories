@@ -67,11 +67,13 @@ public sealed partial class MediaEditorViewModel : ObservableObject
         MediaItem item,
         Func<AttachmentViewModel, Task> removeAttachment,
         Func<AttachmentViewModel, Task> togglePrimaryAttachment,
-        Func<TagViewModel, Task> removeTag)
+        Func<TagViewModel, Task> removeTag,
+        IReadOnlyList<string>? tagSuggestions = null)
     {
         Id = item.Id;
         Title = item.Title;
         Description = item.Description ?? string.Empty;
+        Content = item.Content ?? string.Empty;
         DateText = item.DateText ?? string.Empty;
         SelectedType = OptionLists.MediaTypeFor(item.Type);
         FilePath = item.FilePath;
@@ -86,6 +88,7 @@ public sealed partial class MediaEditorViewModel : ObservableObject
             item.Tags
                 .OrderBy(tag => tag.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(tag => new TagViewModel(tag, removeTag)));
+        TagSuggestions = tagSuggestions ?? Array.Empty<string>();
         SelectedAttachmentKind = OptionLists.AttachmentKinds[0];
         SelectedPerson = PersonOption.None;
         SelectedFamily = FamilyOption.None;
@@ -102,6 +105,7 @@ public sealed partial class MediaEditorViewModel : ObservableObject
     public IReadOnlyList<AttachmentKindOption> AttachmentKinds => OptionLists.AttachmentKinds;
     public ObservableCollection<AttachmentViewModel> Attachments { get; }
     public ObservableCollection<TagViewModel> Tags { get; }
+    public IReadOnlyList<string> TagSuggestions { get; }
     public bool HasTags => Tags.Count > 0;
 
     [ObservableProperty]
@@ -111,6 +115,12 @@ public sealed partial class MediaEditorViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string Description { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasContent))]
+    public partial string Content { get; set; } = string.Empty;
+
+    public bool HasContent => !string.IsNullOrWhiteSpace(Content);
 
     [ObservableProperty]
     public partial string DateText { get; set; }
@@ -186,6 +196,7 @@ public sealed partial class MediaEditorViewModel : ObservableObject
     {
         item.Title = Title.Trim();
         item.Description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim();
+        item.Content = string.IsNullOrWhiteSpace(Content) ? null : Content.Trim();
         item.Type = SelectedType.Value;
     }
 
@@ -216,7 +227,7 @@ public sealed partial class MediaCardViewModel : ObservableObject, IDisposable
     public string FileName => Item.FileName;
     public string TypeLabel => Item.TypeLabel;
     public string ExtensionLabel => Item.ExtensionLabel;
-    public string AddedLabel => Item.AddedUtc.ToLocalTime().ToString("d MMM yyyy");
+    public string DateLabel => string.IsNullOrWhiteSpace(Item.DateText) ? "No date" : Item.DateText.Trim();
     public bool FileExists => Item.FileExists;
     public Bitmap? Thumbnail { get; }
 

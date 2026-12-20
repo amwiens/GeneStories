@@ -163,6 +163,19 @@ public sealed class MediaFilterOption
     public override string ToString() => Label;
 }
 
+public sealed class MediaSortOption
+{
+    public MediaSortOption(string label, string key)
+    {
+        Label = label;
+        Key = key;
+    }
+
+    public string Label { get; }
+    public string Key { get; }
+    public override string ToString() => Label;
+}
+
 public sealed class TagFilterOption
 {
     public TagFilterOption(string label, string? tag)
@@ -236,6 +249,13 @@ public static class OptionLists
         new MediaFilterOption("Audio", MediaType.Audio),
         new MediaFilterOption("Video", MediaType.Video),
         new MediaFilterOption("Other", MediaType.Other),
+    };
+
+    public static IReadOnlyList<MediaSortOption> MediaSorts { get; } = new[]
+    {
+        new MediaSortOption("Title", "title"),
+        new MediaSortOption("Date", "date"),
+        new MediaSortOption("Type", "type"),
     };
 
     public static SexOption SexFor(Sex sex) => Sexes.First(option => option.Value == sex);

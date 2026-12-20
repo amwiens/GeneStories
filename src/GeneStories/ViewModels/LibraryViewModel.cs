@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -34,6 +35,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
     private List<PlaceOption> _placeDetailTargets = new() { PlaceOption.None };
     private List<MediaOption> _mediaTargets = new() { MediaOption.None };
     private Dictionary<int, IReadOnlyList<LinkedWebsite>> _mediaWebsiteLinks = new();
+    private IReadOnlyList<string> _tagSuggestions = Array.Empty<string>();
     private int? _selectedMediaId;
     private int? _selectedWebsiteId;
     private bool _isDetailsOpen;
@@ -59,12 +61,14 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         _toasts = toasts;
         _events = events;
         SelectedFilter = OptionLists.MediaFilters[0];
+        SelectedSort = OptionLists.MediaSorts[0];
         SelectedTagFilter = TagFilterOption.All;
     }
 
     public ObservableCollection<MediaCardViewModel> Cards { get; } = new();
     public ObservableCollection<WebsiteCardViewModel> WebsiteCards { get; } = new();
     public IReadOnlyList<MediaFilterOption> FilterOptions => OptionLists.MediaFilters;
+    public IReadOnlyList<MediaSortOption> SortOptions => OptionLists.MediaSorts;
     public event Action? DetailsRequested;
     public event Action? DetailsClosed;
     public event Action<bool>? WebsiteDetailsRequested;
@@ -76,6 +80,9 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
 
     [ObservableProperty]
     public partial MediaFilterOption SelectedFilter { get; set; }
+
+    [ObservableProperty]
+    public partial MediaSortOption SelectedSort { get; set; }
 
     [ObservableProperty]
     public partial TagFilterOption SelectedTagFilter { get; set; }
@@ -157,10 +164,24 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
             {
                 var card = new WebsiteCardViewModel(website, OpenWebsiteCard);
                 _allWebsiteCards.Add(card);
-                if (website.OwnerSiteId is null)
-                    WebsiteCards.Add(card);
+            }
+
+            foreach (var card in _allWebsiteCards
+                         .Where(card => card.Website.OwnerSiteId is null)
+                         .OrderBy(card => card.DisplayName, StringComparer.OrdinalIgnoreCase)
+                         .ThenBy(card => card.Website.Url, StringComparer.OrdinalIgnoreCase))
+            {
+                WebsiteCards.Add(card);
             }
             HasWebsites = WebsiteCards.Count > 0;
+
+            _tagSuggestions = data.Media
+                .SelectMany(item => item.Tags)
+                .Select(tag => tag.Name.Trim())
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
 
             RebuildTagFilters(data.Media);
             ApplyFilter();
@@ -187,6 +208,8 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
 
     partial void OnSelectedFilterChanged(MediaFilterOption value) => ApplyFilter();
 
+    partial void OnSelectedSortChanged(MediaSortOption value) => ApplyFilter();
+
     partial void OnSelectedTagFilterChanged(TagFilterOption value) => ApplyFilter();
 
     partial void OnSelectedCardChanged(MediaCardViewModel? value)
@@ -206,7 +229,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         if (_isDetailsOpen)
             value.LoadViewerImage();
 
-        var editor = new MediaEditorViewModel(value.Item, RemoveAttachmentAsync, TogglePrimaryAttachmentAsync, RemoveTagAsync)
+        var editor = new MediaEditorViewModel(value.Item, RemoveAttachmentAsync, TogglePrimaryAttachmentAsync, RemoveTagAsync, _tagSuggestions)
         {
             PersonTargets = _personTargets,
             FamilyTargets = _familyTargets,
@@ -601,12 +624,28 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
             matches = matches.Where(card =>
                 card.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 (card.Item.Description?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (card.Item.Content?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
                 card.Item.FileName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 card.Item.Tags.Any(item =>
                     item.Name.Contains(query, StringComparison.OrdinalIgnoreCase)) ||
                 card.Item.Attachments.Any(attachment =>
                     attachment.TargetLabel.Contains(query, StringComparison.OrdinalIgnoreCase)));
         }
+
+        matches = (SelectedSort?.Key ?? "title") switch
+        {
+            "date" => matches
+                .OrderBy(card => GetDateSortBucket(card.Item.DateText))
+                .ThenBy(card => GetDateSortValue(card.Item.DateText))
+                .ThenBy(card => card.Title, StringComparer.OrdinalIgnoreCase),
+            "type" => matches
+                .OrderBy(card => card.Item.Type.ToString(), StringComparer.OrdinalIgnoreCase)
+                .ThenBy(card => card.Title, StringComparer.OrdinalIgnoreCase),
+            _ => matches
+                .OrderBy(card => card.Title, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(card => GetDateSortBucket(card.Item.DateText))
+                .ThenBy(card => GetDateSortValue(card.Item.DateText)),
+        };
 
         var list = matches.ToList();
 
@@ -633,6 +672,27 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         }
     }
 
+    private static int GetDateSortBucket(string? dateText)
+    {
+        if (string.IsNullOrWhiteSpace(dateText))
+            return 2; // no date last
+        return DateTime.TryParse(dateText, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out _)
+            || DateTime.TryParse(dateText, CultureInfo.CurrentCulture, DateTimeStyles.AllowWhiteSpaces, out _)
+            ? 0 // parseable dates first
+            : 1; // unparseable but present after parseable
+    }
+
+    private static DateTime GetDateSortValue(string? dateText)
+    {
+        if (string.IsNullOrWhiteSpace(dateText))
+            return DateTime.MaxValue;
+        if (DateTime.TryParse(dateText, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var invariant))
+            return invariant.Date;
+        if (DateTime.TryParse(dateText, CultureInfo.CurrentCulture, DateTimeStyles.AllowWhiteSpaces, out var current))
+            return current.Date;
+        return DateTime.MaxValue;
+    }
+
     [RelayCommand]
     private async Task AddMediaAsync()
     {
@@ -645,17 +705,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
 
         try
         {
-            string storedPath;
-            try
-            {
-                // Imports are copied beside the archive so the archive stays portable.
-                storedPath = await _archive.StoreMediaFileAsync(editor.FilePath);
-            }
-            catch (Exception ex)
-            {
-                await _dialogs.ShowErrorAsync("Could not copy file", ex.Message);
-                return;
-            }
+            var storedPath = Path.GetFullPath(editor.FilePath);
 
             if (await _repository.MediaPathExistsAsync(storedPath))
             {
@@ -673,6 +723,7 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
                 Title = editor.Title.Trim(),
                 DateText = string.IsNullOrWhiteSpace(editor.DateText) ? null : editor.DateText.Trim(),
                 Description = string.IsNullOrWhiteSpace(editor.Description) ? null : editor.Description.Trim(),
+                Content = string.IsNullOrWhiteSpace(editor.Content) ? null : editor.Content.Trim(),
                 FilePath = storedPath,
                 Type = editor.SelectedType.Value,
                 Thumbnail = ShouldCreateThumbnail(editor.SelectedType.Value, storedPath)

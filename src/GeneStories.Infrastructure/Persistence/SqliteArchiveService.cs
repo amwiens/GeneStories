@@ -25,75 +25,12 @@ public sealed class SqliteArchiveService : IArchiveService
     public string DatabaseName => _state.DatabaseName;
 
     /// <summary>
-    /// The folder beside the archive file where imported keepsakes are copied so
-    /// that moving the archive together with this folder keeps media attached.
+    /// The optional folder beside the archive file used for seeded sample keepsakes.
+    /// Imported media is linked from its original location instead of copied here.
     /// </summary>
     public string? LibraryDirectory => _state.CurrentPath is null
         ? null
         : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(_state.CurrentPath)) ?? string.Empty, "GeneStories Library");
-
-    /// <summary>
-    /// Copies a media file into the archive's library folder and returns the stored path.
-    /// Files already inside the folder are left untouched; identical files are reused.
-    /// </summary>
-    public async Task<string> StoreMediaFileAsync(string sourcePath, CancellationToken cancellationToken = default)
-    {
-        var directory = LibraryDirectory
-            ?? throw new InvalidOperationException("No archive is open.");
-        Directory.CreateDirectory(directory);
-
-        var source = Path.GetFullPath(sourcePath);
-        if (IsInside(source, directory))
-            return source;
-
-        var name = Path.GetFileNameWithoutExtension(source);
-        var extension = Path.GetExtension(source);
-        var target = Path.Combine(directory, name + extension);
-        var index = 2;
-
-        while (File.Exists(target))
-        {
-            if (await SameContentAsync(target, source, cancellationToken))
-                return target;
-
-            target = Path.Combine(directory, $"{name} ({index++}){extension}");
-        }
-
-        try
-        {
-            await using var input = File.OpenRead(source);
-            await using var output = File.Create(target);
-            await input.CopyToAsync(output, cancellationToken);
-        }
-        catch
-        {
-            // Never leave a half-copied keepsake behind.
-            try { File.Delete(target); } catch { }
-            throw;
-        }
-
-        return target;
-    }
-
-    private static bool IsInside(string path, string directory)
-    {
-        var relative = Path.GetRelativePath(directory, path);
-        return !relative.StartsWith("..", StringComparison.Ordinal) && !Path.IsPathRooted(relative);
-    }
-
-    private static async Task<bool> SameContentAsync(string firstPath, string secondPath, CancellationToken cancellationToken)
-    {
-        var firstInfo = new FileInfo(firstPath);
-        var secondInfo = new FileInfo(secondPath);
-        if (firstInfo.Length != secondInfo.Length)
-            return false;
-
-        await using var first = firstInfo.OpenRead();
-        await using var second = secondInfo.OpenRead();
-        var firstHash = await System.Security.Cryptography.SHA256.HashDataAsync(first, cancellationToken);
-        var secondHash = await System.Security.Cryptography.SHA256.HashDataAsync(second, cancellationToken);
-        return firstHash.AsSpan().SequenceEqual(secondHash);
-    }
 
     private GenealogyDbContext CreateContext()
     {
@@ -202,6 +139,21 @@ public sealed class SqliteArchiveService : IArchiveService
     private static async Task EnsureSchemaUpdatesAsync(GenealogyDbContext db, CancellationToken cancellationToken)
     {
         await EnsureFamilyChildSortOrderAsync(db, cancellationToken);
+        await EnsureMediaContentColumnAsync(db, cancellationToken);
+    }
+
+    private static async Task EnsureMediaContentColumnAsync(GenealogyDbContext db, CancellationToken cancellationToken)
+    {
+        var columns = await db.Database
+            .SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('MediaItems')")
+            .ToListAsync(cancellationToken);
+
+        if (columns.Contains("Content", StringComparer.OrdinalIgnoreCase))
+            return;
+
+        await db.Database.ExecuteSqlRawAsync(
+            "ALTER TABLE MediaItems ADD COLUMN Content TEXT NULL;",
+            cancellationToken);
     }
 
     private static async Task EnsureFamilyChildSortOrderAsync(GenealogyDbContext db, CancellationToken cancellationToken)

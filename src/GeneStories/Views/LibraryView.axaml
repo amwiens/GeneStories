@@ -31,7 +31,7 @@
             <Border Classes="card" Padding="0" ClipToBounds="True">
                 <Grid RowDefinitions="Auto,*">
 
-                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="14,14,14,10">
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10" Margin="14,14,14,10">
                         <Border Classes="search-shell">
                             <Grid>
                                 <Path Classes="icon small"
@@ -54,6 +54,12 @@
                                   Width="150"
                                   ItemsSource="{Binding FilterOptions}"
                                   SelectedItem="{Binding SelectedFilter, Mode=TwoWay}" />
+                        <ComboBox Grid.Column="3"
+                                  Classes="compact"
+                                  Width="120"
+                                  ToolTip.Tip="Sort by"
+                                  ItemsSource="{Binding SortOptions}"
+                                  SelectedItem="{Binding SelectedSort, Mode=TwoWay}" />
                     </Grid>
 
                     <Grid Grid.Row="1">
@@ -68,8 +74,8 @@
                                     <DataTemplate x:DataType="vm:MediaCardViewModel">
                                         <Button Classes="media-card"
                                                 Classes.selected="{Binding IsSelected}"
-                                                Command="{Binding SelectCommand}"
-                                                DoubleTapped="OnCardDoubleTapped"
+                                                Command="{Binding $parent[ItemsControl].((vm:LibraryViewModel)DataContext).OpenDetailsCommand}"
+                                                CommandParameter="{Binding}"
                                                 Margin="0,0,10,10"
                                                 ToolTip.Tip="{Binding Item.FilePath}">
                                             <Grid RowDefinitions="132,*">
@@ -101,8 +107,8 @@
                                                                TextTrimming="CharacterEllipsis"
                                                                Foreground="{DynamicResource GsTextPrimaryBrush}" />
                                                     <StackPanel Orientation="Horizontal" Spacing="5">
-                                                        <TextBlock Classes="caption" FontSize="10" Text="{Binding AddedLabel}" />
-                                                        <TextBlock Classes="caption" FontSize="10" Text="Â·" />
+                                                        <TextBlock Classes="caption" FontSize="10" Text="{Binding DateLabel}" />
+                                                        <TextBlock Classes="caption" FontSize="10" Text="·" />
                                                         <TextBlock Classes="caption" FontSize="10" Text="{Binding AttachmentLabel}" />
                                                     </StackPanel>
                                                     <TextBlock Text="{Binding FileName}"

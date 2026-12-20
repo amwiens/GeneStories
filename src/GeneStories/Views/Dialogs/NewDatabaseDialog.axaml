@@ -93,7 +93,7 @@
                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
                     <TextBlock Classes="caption"
                                VerticalAlignment="Center"
-                               Text="Saved as a single portable .db file" />
+                               Text="Saved as a .db archive file" />
                     <Button Grid.Column="1"
                             Classes="secondary"
                             Content="Cancel"

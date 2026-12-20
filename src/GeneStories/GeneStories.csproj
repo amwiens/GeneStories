@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <PackageReference Include="Mapsui.Avalonia12" Version="5.3.0" />
-    <PackageReference Include="PDFtoImage" Version="6.0.0" />
+    <PackageReference Include="PDFtoImage" Version="6.1.0" />
     <PackageReference Include="Avalonia" Version="12.2.2" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageReference Include="Avalonia.Themes.Fluent2" Version="12.2.2" />

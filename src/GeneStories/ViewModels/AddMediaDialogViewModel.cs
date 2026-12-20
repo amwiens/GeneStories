@@ -24,6 +24,7 @@ public partial class AddMediaDialogViewModel : ObservableObject
         Title = item.Title;
         DateText = item.DateText ?? string.Empty;
         Description = item.Description ?? string.Empty;
+        Content = item.Content ?? string.Empty;
         SelectedType = OptionLists.MediaTypeFor(item.Type);
         ExtensionLabel = item.ExtensionLabel;
     }
@@ -54,6 +55,9 @@ public partial class AddMediaDialogViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string Description { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string Content { get; set; } = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsImage))]
@@ -106,11 +110,11 @@ public partial class AddMediaDialogViewModel : ObservableObject
                 return;
             }
 
-            Description = string.IsNullOrWhiteSpace(Description)
+            Content = string.IsNullOrWhiteSpace(Content)
                 ? text
-                : Description.TrimEnd() + Environment.NewLine + Environment.NewLine + text;
+                : Content.TrimEnd() + Environment.NewLine + Environment.NewLine + text;
 
-            OcrStatus = "Text added to the description.";
+            OcrStatus = "Text added to the content.";
         }
         catch (Exception ex)
         {
@@ -127,6 +131,7 @@ public partial class AddMediaDialogViewModel : ObservableObject
         item.Title = Title.Trim();
         item.DateText = string.IsNullOrWhiteSpace(DateText) ? null : DateText.Trim();
         item.Description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim();
+        item.Content = string.IsNullOrWhiteSpace(Content) ? null : Content.Trim();
         item.Type = SelectedType.Value;
     }
 
