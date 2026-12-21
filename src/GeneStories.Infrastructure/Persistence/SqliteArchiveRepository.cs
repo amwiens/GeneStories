@@ -326,6 +326,84 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             (!exceptId.HasValue || factType.Id != exceptId.Value), cancellationToken);
     }
 
+    public async Task<IReadOnlyList<GenealogyEvent>> GetEventsAsync(
+        FactRecordType ownerType,
+        int ownerId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+        return await db.Events.AsNoTracking()
+            .Where(entry => entry.OwnerType == ownerType && entry.OwnerId == ownerId)
+            .OrderBy(entry => entry.IsPrimary ? 0 : 1)
+            .ThenBy(entry => entry.Date)
+            .ThenBy(entry => entry.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<int> SaveEventAsync(
+        GenealogyEvent genealogyEvent,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+
+        var factType = await db.FactTypes.AsNoTracking()
+            .FirstOrDefaultAsync(candidate => candidate.Id == genealogyEvent.EventTypeId, cancellationToken)
+            ?? throw new InvalidOperationException("The selected event type does not exist.");
+
+        if (factType.RecordType != genealogyEvent.OwnerType)
+            throw new InvalidOperationException("The event type does not apply to this owner type.");
+
+        var ownerExists = genealogyEvent.OwnerType switch
+        {
+            FactRecordType.Person => await db.People.AnyAsync(
+                person => person.Id == genealogyEvent.OwnerId, cancellationToken),
+            FactRecordType.Family => await db.Families.AnyAsync(
+                family => family.Id == genealogyEvent.OwnerId, cancellationToken),
+            _ => false,
+        };
+        if (!ownerExists)
+            throw new InvalidOperationException("The event owner does not exist.");
+
+        if (genealogyEvent.PlaceDetailId is { } detailId)
+        {
+            if (genealogyEvent.PlaceId is null)
+                throw new InvalidOperationException("A place detail requires a place.");
+
+            var detailBelongsToPlace = await db.Places.AsNoTracking().AnyAsync(
+                place => place.Id == detailId && place.OwnerPlaceId == genealogyEvent.PlaceId,
+                cancellationToken);
+            if (!detailBelongsToPlace)
+                throw new InvalidOperationException("The place detail does not belong to the selected place.");
+        }
+
+        GenealogyEvent target;
+        if (genealogyEvent.Id == 0)
+        {
+            target = new GenealogyEvent { CreatedUtc = genealogyEvent.CreatedUtc };
+            db.Events.Add(target);
+        }
+        else
+        {
+            target = await db.Events.FirstAsync(
+                existing => existing.Id == genealogyEvent.Id, cancellationToken);
+        }
+
+        CopyEvent(genealogyEvent, target);
+        await db.SaveChangesAsync(cancellationToken);
+        return target.Id;
+    }
+
+    public async Task DeleteEventAsync(int eventId, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+        var entry = await db.Events.FirstOrDefaultAsync(existing => existing.Id == eventId, cancellationToken);
+        if (entry is null)
+            return;
+
+        db.Events.Remove(entry);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     private static async Task<IReadOnlyDictionary<int, byte[]>> GetPrimaryThumbnailsAsync(
         GenealogyDbContext db,
         MediaLinkType linkType,
@@ -425,6 +503,12 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         if (person is null)
             return;
 
+        var events = await db.Events
+            .Where(entry => entry.OwnerType == FactRecordType.Person && entry.OwnerId == personId)
+            .ToListAsync(cancellationToken);
+        if (events.Count > 0)
+            db.Events.RemoveRange(events);
+
         db.People.Remove(person);
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -485,6 +569,12 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         var family = await db.Families.FirstOrDefaultAsync(existing => existing.Id == familyId, cancellationToken);
         if (family is null)
             return;
+
+        var events = await db.Events
+            .Where(entry => entry.OwnerType == FactRecordType.Family && entry.OwnerId == familyId)
+            .ToListAsync(cancellationToken);
+        if (events.Count > 0)
+            db.Events.RemoveRange(events);
 
         db.Families.Remove(family);
         await db.SaveChangesAsync(cancellationToken);
@@ -843,5 +933,19 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         target.Sentence = source.Sentence;
         // The built-in flag is only assigned when the row is created.
         target.UpdatedUtc = source.UpdatedUtc;
+    }
+
+    private static void CopyEvent(GenealogyEvent source, GenealogyEvent target)
+    {
+        target.EventTypeId = source.EventTypeId;
+        target.OwnerType = source.OwnerType;
+        target.OwnerId = source.OwnerId;
+        target.PlaceId = source.PlaceId;
+        target.PlaceDetailId = source.PlaceDetailId;
+        target.Date = source.Date;
+        target.IsPrimary = source.IsPrimary;
+        target.IsPrivate = source.IsPrivate;
+        target.Sentence = source.Sentence;
+        target.ModifiedUtc = source.ModifiedUtc;
     }
 }

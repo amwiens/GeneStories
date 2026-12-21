@@ -20,6 +20,7 @@ public class GenealogyDbContext : DbContext
     public DbSet<Website> Websites => Set<Website>();
     public DbSet<WebsiteAttachment> WebsiteAttachments => Set<WebsiteAttachment>();
     public DbSet<FactType> FactTypes => Set<FactType>();
+    public DbSet<GenealogyEvent> Events => Set<GenealogyEvent>();
     public DbSet<ArchiveInfo> ArchiveInfo => Set<ArchiveInfo>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -148,6 +149,32 @@ public class GenealogyDbContext : DbContext
             entity.Property(f => f.Sentence).HasMaxLength(500);
             entity.Property(f => f.IsBuiltIn).HasDefaultValue(false);
             entity.HasIndex(f => new { f.RecordType, f.Name });
+        });
+
+        modelBuilder.Entity<GenealogyEvent>(entity =>
+        {
+            entity.Property(e => e.Date).HasMaxLength(200);
+            entity.Property(e => e.Sentence).HasMaxLength(2000);
+
+            entity.HasOne(e => e.EventType)
+                .WithMany(factType => factType.Events)
+                .HasForeignKey(e => e.EventTypeId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Place)
+                .WithMany()
+                .HasForeignKey(e => e.PlaceId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.PlaceDetail)
+                .WithMany()
+                .HasForeignKey(e => e.PlaceDetailId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasIndex(e => e.EventTypeId);
+            entity.HasIndex(e => new { e.OwnerType, e.OwnerId });
+            entity.HasIndex(e => e.PlaceId);
+            entity.HasIndex(e => e.PlaceDetailId);
         });
 
         modelBuilder.Entity<ArchiveInfo>(entity =>

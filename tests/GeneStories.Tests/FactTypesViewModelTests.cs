@@ -81,6 +81,10 @@ public class FactTypesViewModelTests
 
         public Task<int> SaveFactTypeAsync(FactType factType, CancellationToken cancellationToken = default) => Task.FromResult(1);
         public Task DeleteFactTypeAsync(int factTypeId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<IReadOnlyList<GenealogyEvent>> GetEventsAsync(FactRecordType ownerType, int ownerId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<GenealogyEvent>>(Array.Empty<GenealogyEvent>());
+        public Task<int> SaveEventAsync(GenealogyEvent genealogyEvent, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task DeleteEventAsync(int eventId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
         public Task<bool> FactTypeNameExistsAsync(FactRecordType recordType, string name, int? exceptId = null, CancellationToken cancellationToken = default) => Task.FromResult(false);
 
         public Task<DashboardData> GetDashboardAsync(CancellationToken cancellationToken = default) => throw new NotImplementedException();

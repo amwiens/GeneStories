@@ -146,6 +146,8 @@ public sealed class SqliteArchiveService : IArchiveService
 
         if (await EnsureFactTypesTableAsync(db, cancellationToken))
             await FactTypeSeedData.SeedAsync(db, cancellationToken);
+
+        await EnsureEventsTableAsync(db, cancellationToken);
     }
 
     /// <summary>
@@ -229,6 +231,53 @@ public sealed class SqliteArchiveService : IArchiveService
                 """,
                 cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// Older archives were created before events were stored. Create the table
+    /// explicitly on open because EnsureCreated does not add tables to an existing file.
+    /// </summary>
+    private static async Task EnsureEventsTableAsync(
+        GenealogyDbContext db,
+        CancellationToken cancellationToken)
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            CREATE TABLE IF NOT EXISTS Events (
+                Id INTEGER NOT NULL CONSTRAINT PK_Events PRIMARY KEY AUTOINCREMENT,
+                EventTypeId INTEGER NOT NULL,
+                OwnerType INTEGER NOT NULL DEFAULT 0,
+                OwnerId INTEGER NOT NULL,
+                PlaceId INTEGER NULL,
+                PlaceDetailId INTEGER NULL,
+                Date TEXT NULL,
+                IsPrimary INTEGER NOT NULL DEFAULT 0,
+                IsPrivate INTEGER NOT NULL DEFAULT 0,
+                Sentence TEXT NULL,
+                CreatedUtc TEXT NOT NULL DEFAULT '',
+                ModifiedUtc TEXT NOT NULL DEFAULT '',
+                CONSTRAINT FK_Events_FactTypes_EventTypeId
+                    FOREIGN KEY (EventTypeId) REFERENCES FactTypes (Id) ON DELETE RESTRICT,
+                CONSTRAINT FK_Events_Places_PlaceId
+                    FOREIGN KEY (PlaceId) REFERENCES Places (Id) ON DELETE SET NULL,
+                CONSTRAINT FK_Events_Places_PlaceDetailId
+                    FOREIGN KEY (PlaceDetailId) REFERENCES Places (Id) ON DELETE SET NULL
+            );
+            """,
+            cancellationToken);
+
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE INDEX IF NOT EXISTS IX_Events_EventTypeId ON Events (EventTypeId);",
+            cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE INDEX IF NOT EXISTS IX_Events_OwnerType_OwnerId ON Events (OwnerType, OwnerId);",
+            cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE INDEX IF NOT EXISTS IX_Events_PlaceId ON Events (PlaceId);",
+            cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE INDEX IF NOT EXISTS IX_Events_PlaceDetailId ON Events (PlaceDetailId);",
+            cancellationToken);
     }
 
     private static async Task EnsureMediaContentColumnAsync(GenealogyDbContext db, CancellationToken cancellationToken)

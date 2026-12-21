@@ -24,6 +24,15 @@ public interface IArchiveRepository
 
     Task DeleteFactTypeAsync(int factTypeId, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<GenealogyEvent>> GetEventsAsync(
+        FactRecordType ownerType,
+        int ownerId,
+        CancellationToken cancellationToken = default);
+
+    Task<int> SaveEventAsync(GenealogyEvent genealogyEvent, CancellationToken cancellationToken = default);
+
+    Task DeleteEventAsync(int eventId, CancellationToken cancellationToken = default);
+
     Task<bool> FactTypeNameExistsAsync(
         FactRecordType recordType,
         string name,

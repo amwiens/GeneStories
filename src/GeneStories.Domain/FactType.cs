@@ -32,6 +32,11 @@ public class FactType
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedUtc { get; set; } = DateTime.UtcNow;
 
+    /// <summary>
+    /// Events that use this definition.
+    /// </summary>
+    public ICollection<GenealogyEvent> Events { get; set; } = new List<GenealogyEvent>();
+
     [NotMapped]
     public string RecordTypeLabel => RecordType == FactRecordType.Family ? "Family" : "Person";
 

@@ -178,6 +178,42 @@ public class SqliteArchiveServiceTests
     }
 
     [Fact]
+    public async Task OpenAsync_AddsTheEventsTableToAnOlderArchive()
+    {
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
+
+        // Simulate an archive created before events were introduced.
+        await using (var connection = new SqliteConnection($"Data Source={archive.Path};Pooling=False"))
+        {
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+            await using var command = connection.CreateCommand();
+            command.CommandText = "DROP TABLE Events;";
+            await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
+        archive.Service.Close();
+        var reopened = new SqliteArchiveService(archive.State, new NullThumbnailService());
+
+        var result = await reopened.OpenAsync(archive.Path, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.Error);
+
+        var personId = await archive.Repository.SavePersonAsync(new Person { GivenName = "Ada" }, TestContext.Current.CancellationToken);
+        var factTypes = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
+        var birth = factTypes.FactTypes.First(factType => factType.Name == "Birth");
+
+        var eventId = await archive.Repository.SaveEventAsync(new GenealogyEvent
+        {
+            EventTypeId = birth.Id,
+            OwnerType = FactRecordType.Person,
+            OwnerId = personId,
+        }, TestContext.Current.CancellationToken);
+
+        var events = await archive.Repository.GetEventsAsync(FactRecordType.Person, personId, TestContext.Current.CancellationToken);
+        Assert.Equal(eventId, Assert.Single(events).Id);
+    }
+
+    [Fact]
     public async Task OpenAsync_AddsIsBuiltInColumnAndMarksSeededRowsInAnExistingArchive()
     {
         await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);

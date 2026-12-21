@@ -635,6 +635,109 @@ public class SqliteArchiveRepositoryTests
     }
 
     [Fact]
+    public async Task SaveEventAsync_RoundTripsPersonEvent()
+    {
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
+        var personId = await archive.Repository.SavePersonAsync(new Person { GivenName = "Ada" }, TestContext.Current.CancellationToken);
+        var placeId = await archive.Repository.SavePlaceAsync(new Place { Name = "London" }, TestContext.Current.CancellationToken);
+        var detailId = await archive.Repository.SavePlaceAsync(new Place { Name = "St Mary's", OwnerPlaceId = placeId }, TestContext.Current.CancellationToken);
+        var factTypes = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
+        var birth = factTypes.FactTypes.First(factType => factType.Name == "Birth" && factType.RecordType == FactRecordType.Person);
+        var created = new DateTime(2025, 1, 2, 10, 30, 0, DateTimeKind.Utc);
+
+        var eventId = await archive.Repository.SaveEventAsync(new GenealogyEvent
+        {
+            EventTypeId = birth.Id,
+            OwnerType = FactRecordType.Person,
+            OwnerId = personId,
+            PlaceId = placeId,
+            PlaceDetailId = detailId,
+            Date = "10 Dec 1815",
+            IsPrimary = true,
+            IsPrivate = true,
+            Sentence = "Ada was born on 10 Dec 1815 in London.",
+            CreatedUtc = created,
+            ModifiedUtc = created,
+        }, TestContext.Current.CancellationToken);
+
+        var events = await archive.Repository.GetEventsAsync(FactRecordType.Person, personId, TestContext.Current.CancellationToken);
+
+        var entry = Assert.Single(events);
+        Assert.Equal(eventId, entry.Id);
+        Assert.Equal(birth.Id, entry.EventTypeId);
+        Assert.Equal(FactRecordType.Person, entry.OwnerType);
+        Assert.Equal(personId, entry.OwnerId);
+        Assert.Equal(placeId, entry.PlaceId);
+        Assert.Equal(detailId, entry.PlaceDetailId);
+        Assert.Equal("10 Dec 1815", entry.Date);
+        Assert.True(entry.IsPrimary);
+        Assert.True(entry.IsPrivate);
+        Assert.Equal("Ada was born on 10 Dec 1815 in London.", entry.Sentence);
+        Assert.Equal(created, entry.CreatedUtc);
+        Assert.Equal(created, entry.ModifiedUtc);
+    }
+
+    [Fact]
+    public async Task SaveEventAsync_RejectsMismatchedOwnerType()
+    {
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
+        var personId = await archive.Repository.SavePersonAsync(new Person { GivenName = "Ada" }, TestContext.Current.CancellationToken);
+        var factTypes = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
+        var marriage = factTypes.FactTypes.First(factType => factType.Name == "Marriage" && factType.RecordType == FactRecordType.Family);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            archive.Repository.SaveEventAsync(new GenealogyEvent
+            {
+                EventTypeId = marriage.Id,
+                OwnerType = FactRecordType.Person,
+                OwnerId = personId,
+            }, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task SaveEventAsync_RejectsPlaceDetailFromAnotherPlace()
+    {
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
+        var personId = await archive.Repository.SavePersonAsync(new Person { GivenName = "Ada" }, TestContext.Current.CancellationToken);
+        var placeId = await archive.Repository.SavePlaceAsync(new Place { Name = "London" }, TestContext.Current.CancellationToken);
+        var otherPlaceId = await archive.Repository.SavePlaceAsync(new Place { Name = "York" }, TestContext.Current.CancellationToken);
+        var otherDetailId = await archive.Repository.SavePlaceAsync(new Place { Name = "Minster", OwnerPlaceId = otherPlaceId }, TestContext.Current.CancellationToken);
+        var factTypes = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
+        var birth = factTypes.FactTypes.First(factType => factType.Name == "Birth");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            archive.Repository.SaveEventAsync(new GenealogyEvent
+            {
+                EventTypeId = birth.Id,
+                OwnerType = FactRecordType.Person,
+                OwnerId = personId,
+                PlaceId = placeId,
+                PlaceDetailId = otherDetailId,
+            }, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task DeletePersonAsync_RemovesOwnedEvents()
+    {
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
+        var personId = await archive.Repository.SavePersonAsync(new Person { GivenName = "Ada" }, TestContext.Current.CancellationToken);
+        var factTypes = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
+        var birth = factTypes.FactTypes.First(factType => factType.Name == "Birth");
+
+        await archive.Repository.SaveEventAsync(new GenealogyEvent
+        {
+            EventTypeId = birth.Id,
+            OwnerType = FactRecordType.Person,
+            OwnerId = personId,
+        }, TestContext.Current.CancellationToken);
+
+        await archive.Repository.DeletePersonAsync(personId, TestContext.Current.CancellationToken);
+
+        var events = await archive.Repository.GetEventsAsync(FactRecordType.Person, personId, TestContext.Current.CancellationToken);
+        Assert.Empty(events);
+    }
+
+    [Fact]
     public async Task DeleteFactTypeAsync_RejectsBuiltInDefinitions()
     {
         await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
