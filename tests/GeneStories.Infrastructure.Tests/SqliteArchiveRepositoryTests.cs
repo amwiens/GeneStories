@@ -655,7 +655,8 @@ public class SqliteArchiveRepositoryTests
             Date = "10 Dec 1815",
             IsPrimary = true,
             IsPrivate = true,
-            Sentence = "Ada was born on 10 Dec 1815 in London.",
+            Description = "Home birth",
+            Sentence = "should be overwritten",
             CreatedUtc = created,
             ModifiedUtc = created,
         }, TestContext.Current.CancellationToken);
@@ -672,7 +673,8 @@ public class SqliteArchiveRepositoryTests
         Assert.Equal("10 Dec 1815", entry.Date);
         Assert.True(entry.IsPrimary);
         Assert.True(entry.IsPrivate);
-        Assert.Equal("Ada was born on 10 Dec 1815 in London.", entry.Sentence);
+        Assert.Equal("Home birth", entry.Description);
+        Assert.Equal(birth.Sentence, entry.Sentence);
         Assert.Equal(created, entry.CreatedUtc);
         Assert.Equal(created, entry.ModifiedUtc);
     }

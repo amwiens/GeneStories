@@ -104,8 +104,9 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         var thumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Person, cancellationToken);
         var mediaLinks = await GetMediaLinksAsync(db, MediaLinkType.Person, cancellationToken);
         var websiteLinks = await GetWebsiteLinksAsync(db, MediaLinkType.Person, cancellationToken);
+        var eventLinks = await GetEventLinksAsync(db, FactRecordType.Person, cancellationToken);
 
-        return new PeoplePageData(people, places, thumbnails, mediaLinks, websiteLinks);
+        return new PeoplePageData(people, places, thumbnails, mediaLinks, websiteLinks, eventLinks);
     }
 
     public async Task<FamiliesPageData> GetFamiliesPageAsync(CancellationToken cancellationToken = default)
@@ -353,6 +354,9 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         if (factType.RecordType != genealogyEvent.OwnerType)
             throw new InvalidOperationException("The event type does not apply to this owner type.");
 
+        // The event stores the fact type's sentence template at save time.
+        genealogyEvent.Sentence = factType.Sentence;
+
         var ownerExists = genealogyEvent.OwnerType switch
         {
             FactRecordType.Person => await db.People.AnyAsync(
@@ -474,6 +478,59 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
                         link.Website.PostDate,
                         link.Website.OwnerSiteId.HasValue))
                     .ToList());
+    }
+
+    private static async Task<IReadOnlyDictionary<int, IReadOnlyList<EventListItem>>> GetEventLinksAsync(
+        GenealogyDbContext db,
+        FactRecordType ownerType,
+        CancellationToken cancellationToken)
+    {
+        var events = await db.Events.AsNoTracking()
+            .Include(entry => entry.EventType)
+            .Include(entry => entry.Place)
+            .Include(entry => entry.PlaceDetail)
+            .Where(entry => entry.OwnerType == ownerType)
+            .ToListAsync(cancellationToken);
+
+        return events
+            .OrderBy(entry => entry.IsPrimary ? 0 : 1)
+            .ThenBy(entry => entry.Date)
+            .ThenBy(entry => entry.EventType?.Name)
+            .ThenBy(entry => entry.Id)
+            .GroupBy(entry => entry.OwnerId)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<EventListItem>)group
+                    .Select(entry => new EventListItem(
+                        entry.Id,
+                        entry.EventTypeId,
+                        entry.EventType?.Name ?? "Event",
+                        entry.Date?.Trim() ?? string.Empty,
+                        entry.PlaceId,
+                        entry.PlaceDetailId,
+                        BuildEventPlaceLabel(entry.Place, entry.PlaceDetail),
+                        entry.Description?.Trim() ?? string.Empty,
+                        entry.Sentence?.Trim() ?? string.Empty,
+                        entry.IsPrimary,
+                        entry.IsPrivate))
+                    .ToList());
+    }
+
+    /// <summary>
+    /// Combines the main place and optional place detail into a single display label.
+    /// </summary>
+    private static string BuildEventPlaceLabel(Place? place, Place? placeDetail)
+    {
+        var detailName = placeDetail?.Name?.Trim();
+        var placeName = place?.Name?.Trim();
+
+        if (!string.IsNullOrWhiteSpace(detailName) && !string.IsNullOrWhiteSpace(placeName))
+            return $"{detailName}, {placeName}";
+        if (!string.IsNullOrWhiteSpace(detailName))
+            return detailName;
+        if (!string.IsNullOrWhiteSpace(placeName))
+            return placeName;
+        return string.Empty;
     }
 
     public async Task<int> SavePersonAsync(Person person, CancellationToken cancellationToken = default)
@@ -945,6 +1002,7 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         target.Date = source.Date;
         target.IsPrimary = source.IsPrimary;
         target.IsPrivate = source.IsPrivate;
+        target.Description = source.Description;
         target.Sentence = source.Sentence;
         target.ModifiedUtc = source.ModifiedUtc;
     }

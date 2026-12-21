@@ -28,14 +28,20 @@ public class PageDataTests
         {
             [42] = [website],
         };
+        var personEvent = new EventListItem(1, 10, "Birth", "10 Dec 1815", 5, 6, "London", "Home birth", "Born in London.", true, false);
+        var eventLinks = new Dictionary<int, IReadOnlyList<EventListItem>>
+        {
+            [42] = [personEvent],
+        };
 
-        var page = new PeoplePageData([person], [place], thumbnails, mediaLinks, websiteLinks);
+        var page = new PeoplePageData([person], [place], thumbnails, mediaLinks, websiteLinks, eventLinks);
 
         Assert.Same(person, Assert.Single(page.People));
         Assert.Same(place, Assert.Single(page.Places));
         Assert.Equal([1, 2, 3], page.PrimaryThumbnails[42]);
         Assert.Same(media, Assert.Single(page.MediaLinks[42]));
         Assert.Same(website, Assert.Single(page.WebsiteLinks[42]));
+        Assert.Same(personEvent, Assert.Single(page.EventLinks[42]));
     }
 
     [Fact]

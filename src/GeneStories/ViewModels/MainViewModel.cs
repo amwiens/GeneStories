@@ -49,7 +49,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         _toasts = toasts;
         _events = events;
 
-        PeoplePage = new PeopleViewModel(archive, repository, urlLauncher, dialogs, toasts, events);
+        PeoplePage = new PeopleViewModel(archive, repository, geocoding, urlLauncher, dialogs, toasts, events);
         FamiliesPage = new FamiliesViewModel(archive, repository, urlLauncher, dialogs, toasts, events, OpenPersonFromFamilyAsync);
         PlacesPage = new PlacesViewModel(archive, repository, geocoding, urlLauncher, dialogs, toasts, events);
         PlaceDetailPage = new PlaceDetailViewModel(

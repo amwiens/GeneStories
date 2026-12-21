@@ -148,6 +148,7 @@ public sealed class SqliteArchiveService : IArchiveService
             await FactTypeSeedData.SeedAsync(db, cancellationToken);
 
         await EnsureEventsTableAsync(db, cancellationToken);
+        await EnsureEventDescriptionColumnAsync(db, cancellationToken);
     }
 
     /// <summary>
@@ -253,6 +254,7 @@ public sealed class SqliteArchiveService : IArchiveService
                 Date TEXT NULL,
                 IsPrimary INTEGER NOT NULL DEFAULT 0,
                 IsPrivate INTEGER NOT NULL DEFAULT 0,
+                Description TEXT NULL,
                 Sentence TEXT NULL,
                 CreatedUtc TEXT NOT NULL DEFAULT '',
                 ModifiedUtc TEXT NOT NULL DEFAULT '',
@@ -277,6 +279,26 @@ public sealed class SqliteArchiveService : IArchiveService
             cancellationToken);
         await db.Database.ExecuteSqlRawAsync(
             "CREATE INDEX IF NOT EXISTS IX_Events_PlaceDetailId ON Events (PlaceDetailId);",
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Older archives were created before event descriptions were stored. Add the column
+    /// on open because EnsureCreated does not alter existing tables.
+    /// </summary>
+    private static async Task EnsureEventDescriptionColumnAsync(
+        GenealogyDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var columnCount = await db.Database
+            .SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM pragma_table_info('Events') WHERE name = 'Description'")
+            .FirstAsync(cancellationToken);
+
+        if (columnCount > 0)
+            return;
+
+        await db.Database.ExecuteSqlRawAsync(
+            "ALTER TABLE Events ADD COLUMN Description TEXT NULL;",
             cancellationToken);
     }
 

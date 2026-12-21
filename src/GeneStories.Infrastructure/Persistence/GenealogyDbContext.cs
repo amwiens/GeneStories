@@ -154,6 +154,7 @@ public class GenealogyDbContext : DbContext
         modelBuilder.Entity<GenealogyEvent>(entity =>
         {
             entity.Property(e => e.Date).HasMaxLength(200);
+            entity.Property(e => e.Description).HasMaxLength(2000);
             entity.Property(e => e.Sentence).HasMaxLength(2000);
 
             entity.HasOne(e => e.EventType)

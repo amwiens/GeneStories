@@ -37,6 +37,11 @@ public class GenealogyEvent
     public bool IsPrivate { get; set; }
 
     /// <summary>
+    /// Optional details/value for this event (shown when the fact type uses a value).
+    /// </summary>
+    public string? Description { get; set; }
+
+    /// <summary>
     /// The rendered sentence for this event, using the fact type's template.
     /// </summary>
     public string? Sentence { get; set; }
@@ -49,6 +54,9 @@ public class GenealogyEvent
 
     [NotMapped]
     public bool HasDate => !string.IsNullOrWhiteSpace(Date);
+
+    [NotMapped]
+    public bool HasDescription => !string.IsNullOrWhiteSpace(Description);
 
     [NotMapped]
     public bool HasSentence => !string.IsNullOrWhiteSpace(Sentence);

@@ -15,6 +15,38 @@ public sealed record DashboardData(
     int GenerationCount);
 
 /// <summary>
+/// A person or family event shown in a details list.
+/// </summary>
+public sealed record EventListItem(
+    int Id,
+    int EventTypeId,
+    string EventTypeName,
+    string DateLabel,
+    int? PlaceId,
+    int? PlaceDetailId,
+    string PlaceLabel,
+    string Description,
+    string Sentence,
+    bool IsPrimary,
+    bool IsPrivate)
+{
+    public bool HasDate => !string.IsNullOrWhiteSpace(DateLabel);
+    public bool HasPlace => !string.IsNullOrWhiteSpace(PlaceLabel);
+    public bool HasDescription => !string.IsNullOrWhiteSpace(Description);
+    public bool HasSentence => !string.IsNullOrWhiteSpace(Sentence);
+    public string DateAndPlaceLabel => HasDate && HasPlace
+        ? $"{DateLabel} · {PlaceLabel}"
+        : HasDate ? DateLabel : PlaceLabel;
+    public bool HasDateOrPlace => HasDate || HasPlace;
+    public string FlagsLabel => IsPrimary && IsPrivate
+        ? "Primary · Private"
+        : IsPrimary ? "Primary"
+        : IsPrivate ? "Private"
+        : string.Empty;
+    public bool HasFlags => IsPrimary || IsPrivate;
+}
+
+/// <summary>
 /// Everything the people page needs for a single render.
 /// </summary>
 public sealed record PeoplePageData(
@@ -22,7 +54,8 @@ public sealed record PeoplePageData(
     IReadOnlyList<Place> Places,
     IReadOnlyDictionary<int, byte[]> PrimaryThumbnails,
     IReadOnlyDictionary<int, IReadOnlyList<LinkedMediaItem>> MediaLinks,
-    IReadOnlyDictionary<int, IReadOnlyList<LinkedWebsite>> WebsiteLinks);
+    IReadOnlyDictionary<int, IReadOnlyList<LinkedWebsite>> WebsiteLinks,
+    IReadOnlyDictionary<int, IReadOnlyList<EventListItem>> EventLinks);
 
 /// <summary>
 /// Everything the families page needs for a single render.
