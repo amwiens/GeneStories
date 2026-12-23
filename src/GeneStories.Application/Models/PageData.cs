@@ -67,7 +67,8 @@ public sealed record FamiliesPageData(
     IReadOnlyDictionary<int, byte[]> FamilyThumbnails,
     IReadOnlyDictionary<int, byte[]> PersonThumbnails,
     IReadOnlyDictionary<int, IReadOnlyList<LinkedMediaItem>> MediaLinks,
-    IReadOnlyDictionary<int, IReadOnlyList<LinkedWebsite>> WebsiteLinks);
+    IReadOnlyDictionary<int, IReadOnlyList<LinkedWebsite>> WebsiteLinks,
+    IReadOnlyDictionary<int, IReadOnlyList<EventListItem>> EventLinks);
 
 /// <summary>
 /// Everything the places page needs for a single render.

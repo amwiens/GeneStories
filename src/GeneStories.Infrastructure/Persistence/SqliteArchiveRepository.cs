@@ -147,6 +147,7 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         var personThumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Person, cancellationToken);
         var mediaLinks = await GetMediaLinksAsync(db, MediaLinkType.Family, cancellationToken);
         var websiteLinks = await GetWebsiteLinksAsync(db, MediaLinkType.Family, cancellationToken);
+        var eventLinks = await GetEventLinksAsync(db, FactRecordType.Family, cancellationToken);
 
         return new FamiliesPageData(
             families,
@@ -155,7 +156,8 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             familyThumbnails,
             personThumbnails,
             mediaLinks,
-            websiteLinks);
+            websiteLinks,
+            eventLinks);
     }
 
     public async Task<PlacesPageData> GetPlacesPageAsync(CancellationToken cancellationToken = default)

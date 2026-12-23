@@ -69,6 +69,11 @@ public class PageDataTests
         {
             [42] = [website],
         };
+        var familyEvent = new EventListItem(3, 60, "Marriage", "1 Jan 1900", 1, null, "London", string.Empty, "Married.", true, false);
+        var eventLinks = new Dictionary<int, IReadOnlyList<EventListItem>>
+        {
+            [42] = [familyEvent],
+        };
 
         var page = new FamiliesPageData(
             [family],
@@ -77,7 +82,8 @@ public class PageDataTests
             familyThumbnails,
             personThumbnails,
             mediaLinks,
-            websiteLinks);
+            websiteLinks,
+            eventLinks);
 
         Assert.Same(family, Assert.Single(page.Families));
         Assert.Same(person, Assert.Single(page.People));
@@ -86,6 +92,7 @@ public class PageDataTests
         Assert.Equal([4, 5, 6], page.PersonThumbnails[7]);
         Assert.Same(media, Assert.Single(page.MediaLinks[42]));
         Assert.Same(website, Assert.Single(page.WebsiteLinks[42]));
+        Assert.Same(familyEvent, Assert.Single(page.EventLinks[42]));
     }
 
     [Fact]
