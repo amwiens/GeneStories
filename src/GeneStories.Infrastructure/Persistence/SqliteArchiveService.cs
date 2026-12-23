@@ -1,3 +1,5 @@
+using System.Data;
+using System.Data.Common;
 using GeneStories.Application.Abstractions;
 using GeneStories.Application.Models;
 using GeneStories.Domain;
@@ -149,6 +151,89 @@ public sealed class SqliteArchiveService : IArchiveService
 
         await EnsureEventsTableAsync(db, cancellationToken);
         await EnsureEventDescriptionColumnAsync(db, cancellationToken);
+        await RemovePersonVitalColumnsAsync(db, cancellationToken);
+    }
+
+    /// <summary>
+    /// Vital details moved out of People into the events table. SQLite cannot drop
+    /// columns that take part in table-level foreign keys, so older archives need
+    /// the table rebuilt without the birth and death columns.
+    /// </summary>
+    private static async Task RemovePersonVitalColumnsAsync(
+        GenealogyDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var columns = await db.Database
+            .SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('People')")
+            .ToListAsync(cancellationToken);
+
+        string[] vitalColumns = ["BirthDate", "BirthPlaceId", "DeathDate", "DeathPlaceId"];
+        if (!vitalColumns.Any(column => columns.Contains(column, StringComparer.OrdinalIgnoreCase)))
+            return;
+
+        var indexes = await db.Database
+            .SqlQueryRaw<string>(
+                "SELECT sql AS Value FROM sqlite_master " +
+                "WHERE type = 'index' AND tbl_name = 'People' AND sql IS NOT NULL")
+            .ToListAsync(cancellationToken);
+
+        var connection = db.Database.GetDbConnection();
+        if (connection.State != ConnectionState.Open)
+            await connection.OpenAsync(cancellationToken);
+
+        await ExecuteNonQueryAsync(connection, null, "PRAGMA foreign_keys = OFF;", cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            await ExecuteNonQueryAsync(connection, transaction, "DROP TABLE IF EXISTS \"People_new\";", cancellationToken);
+            await ExecuteNonQueryAsync(connection, transaction,
+                "CREATE TABLE \"People_new\" (" +
+                "\"Id\" INTEGER NOT NULL CONSTRAINT \"PK_People\" PRIMARY KEY AUTOINCREMENT, " +
+                "\"GivenName\" TEXT NOT NULL, " +
+                "\"Surname\" TEXT NOT NULL, " +
+                "\"Nickname\" TEXT NULL, " +
+                "\"Sex\" INTEGER NOT NULL, " +
+                "\"CreatedUtc\" TEXT NOT NULL, " +
+                "\"UpdatedUtc\" TEXT NOT NULL);", cancellationToken);
+            await ExecuteNonQueryAsync(connection, transaction,
+                "INSERT INTO \"People_new\" " +
+                "(\"Id\", \"GivenName\", \"Surname\", \"Nickname\", \"Sex\", \"CreatedUtc\", \"UpdatedUtc\") " +
+                "SELECT \"Id\", \"GivenName\", \"Surname\", \"Nickname\", \"Sex\", \"CreatedUtc\", \"UpdatedUtc\" " +
+                "FROM \"People\";", cancellationToken);
+            await ExecuteNonQueryAsync(connection, transaction, "DROP TABLE \"People\";", cancellationToken);
+            await ExecuteNonQueryAsync(connection, transaction,
+                "ALTER TABLE \"People_new\" RENAME TO \"People\";", cancellationToken);
+
+            foreach (var index in indexes)
+            {
+                if (vitalColumns.Any(column => index.Contains(column, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+                await ExecuteNonQueryAsync(connection, transaction, index, cancellationToken);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+        finally
+        {
+            await ExecuteNonQueryAsync(connection, null, "PRAGMA foreign_keys = ON;", cancellationToken);
+        }
+    }
+
+    private static async Task ExecuteNonQueryAsync(
+        DbConnection connection,
+        DbTransaction? transaction,
+        string sql,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.Transaction = transaction;
+        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     /// <summary>

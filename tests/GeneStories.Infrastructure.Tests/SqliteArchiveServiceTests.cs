@@ -238,6 +238,74 @@ public class SqliteArchiveServiceTests
         Assert.All(page.FactTypes, factType => Assert.True(factType.IsBuiltIn));
     }
 
+    [Fact]
+    public async Task CreateAsync_DoesNotCreateBirthAndDeathColumnsOnPeople()
+    {
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
+
+        var columns = await ReadPeopleColumnsAsync(archive.Path, TestContext.Current.CancellationToken);
+
+        Assert.DoesNotContain("BirthDate", columns);
+        Assert.DoesNotContain("BirthPlaceId", columns);
+        Assert.DoesNotContain("DeathDate", columns);
+        Assert.DoesNotContain("DeathPlaceId", columns);
+    }
+
+    [Fact]
+    public async Task OpenAsync_RemovesBirthAndDeathColumnsFromAnOlderArchive()
+    {
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
+        await archive.Repository.SavePersonAsync(new Person
+        {
+            GivenName = "Ada",
+            Surname = "Lovelace",
+        }, TestContext.Current.CancellationToken);
+
+        // Simulate an archive created before vital details moved to the events table.
+        await using (var connection = new SqliteConnection($"Data Source={archive.Path};Pooling=False"))
+        {
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+            foreach (var column in new[] { "BirthDate", "BirthPlaceId", "DeathDate", "DeathPlaceId" })
+            {
+                await using var command = connection.CreateCommand();
+                command.CommandText = $"ALTER TABLE People ADD COLUMN \"{column}\" NULL;";
+                await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+            }
+        }
+
+        archive.Service.Close();
+        var reopened = new SqliteArchiveService(archive.State, new NullThumbnailService());
+
+        var result = await reopened.OpenAsync(archive.Path, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.Error);
+        var columns = await ReadPeopleColumnsAsync(archive.Path, TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("BirthDate", columns);
+        Assert.DoesNotContain("BirthPlaceId", columns);
+        Assert.DoesNotContain("DeathDate", columns);
+        Assert.DoesNotContain("DeathPlaceId", columns);
+
+        var page = await archive.Repository.GetPeoplePageAsync(TestContext.Current.CancellationToken);
+        Assert.Equal("Ada Lovelace", Assert.Single(page.People).FullName);
+    }
+
+    private static async Task<List<string>> ReadPeopleColumnsAsync(
+        string path,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = new SqliteConnection($"Data Source={path};Pooling=False");
+        await connection.OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT name FROM pragma_table_info('People')";
+
+        var columns = new List<string>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+            columns.Add(reader.GetString(0));
+
+        return columns;
+    }
+
     private sealed class NullThumbnailService : IThumbnailService
     {
         public byte[]? Create(string filePath) => null;

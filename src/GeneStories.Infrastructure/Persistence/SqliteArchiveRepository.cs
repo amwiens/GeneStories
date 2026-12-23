@@ -32,8 +32,8 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         var recentPeople = await db.People.AsNoTracking()
             .OrderByDescending(person => person.UpdatedUtc)
             .Take(5)
-            .Include(person => person.BirthPlace)
             .ToListAsync(cancellationToken);
+        await ApplyVitalEventsToPeopleAsync(db, recentPeople, cancellationToken);
 
         var recentPlaces = await db.Places.AsNoTracking()
             .OrderByDescending(place => place.UpdatedUtc)
@@ -53,9 +53,7 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             await db.FamilyChildren.CountAsync(cancellationToken),
             await db.MediaItems.CountAsync(item => item.Type == MediaType.Image, cancellationToken));
 
-        var datedPeople = await db.People.CountAsync(
-            person => person.BirthDate != null || person.DeathDate != null,
-            cancellationToken);
+        var datedPeople = await CountDatedPeopleAsync(db, cancellationToken);
 
         var peopleIds = await db.People.AsNoTracking()
             .Select(person => person.Id)
@@ -95,11 +93,10 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             .ToListAsync(cancellationToken);
 
         var people = await db.People.AsNoTracking()
-            .Include(person => person.BirthPlace)
-            .Include(person => person.DeathPlace)
             .OrderBy(person => person.Surname)
             .ThenBy(person => person.GivenName)
             .ToListAsync(cancellationToken);
+        await ApplyVitalEventsToPeopleAsync(db, people, cancellationToken);
 
         var thumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Person, cancellationToken);
         var mediaLinks = await GetMediaLinksAsync(db, MediaLinkType.Person, cancellationToken);
@@ -138,6 +135,13 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
                 .ThenBy(child => child.Id)
                 .ToList();
         }
+
+        var displayedPeople = people
+            .Concat(families.SelectMany(family => new[] { family.Partner1, family.Partner2 }.OfType<Person>()))
+            .Concat(families.SelectMany(family => family.Children.Select(child => child.Child).OfType<Person>()))
+            .Distinct()
+            .ToList();
+        await ApplyVitalEventsToPeopleAsync(db, displayedPeople, cancellationToken);
 
         var familyThumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Family, cancellationToken);
         var personThumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Person, cancellationToken);
@@ -179,6 +183,7 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             .OrderBy(person => person.Surname)
             .ThenBy(person => person.GivenName)
             .ToListAsync(cancellationToken);
+        await ApplyVitalEventsToPeopleAsync(db, people, cancellationToken);
 
         var families = await db.Families.AsNoTracking()
             .Include(family => family.Partner1)
@@ -943,16 +948,106 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         }
     }
 
+    private static async Task<(int? BirthId, int? DeathId)> GetVitalFactTypeIdsAsync(
+        GenealogyDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var factTypes = await db.FactTypes.AsNoTracking().ToListAsync(cancellationToken);
+        return (
+            VitalFactTypes.FindBirth(factTypes)?.Id,
+            VitalFactTypes.FindDeath(factTypes)?.Id);
+    }
+
+    /// <summary>
+    /// Birth and death values live in the events table. Copy them onto the
+    /// display-only person properties so lifespan and place displays keep working.
+    /// </summary>
+    private static async Task ApplyVitalEventsToPeopleAsync(
+        GenealogyDbContext db,
+        IReadOnlyList<Person> people,
+        CancellationToken cancellationToken)
+    {
+        if (people.Count == 0)
+            return;
+
+        var (birthId, deathId) = await GetVitalFactTypeIdsAsync(db, cancellationToken);
+        var vitalTypeIds = new[] { birthId, deathId }
+            .Where(id => id.HasValue)
+            .Select(id => id.GetValueOrDefault())
+            .ToList();
+        if (vitalTypeIds.Count == 0)
+            return;
+
+        var personIds = people.Select(person => person.Id).ToList();
+        var events = await db.Events.AsNoTracking()
+            .Include(entry => entry.Place)
+            .Where(entry =>
+                entry.OwnerType == FactRecordType.Person &&
+                personIds.Contains(entry.OwnerId) &&
+                vitalTypeIds.Contains(entry.EventTypeId))
+            .OrderBy(entry => entry.Id)
+            .ToListAsync(cancellationToken);
+        if (events.Count == 0)
+            return;
+
+        foreach (var person in people)
+        {
+            var birthEvent = birthId is { } b
+                ? events.LastOrDefault(entry => entry.OwnerId == person.Id && entry.EventTypeId == b)
+                : null;
+            if (birthEvent is not null)
+            {
+                person.BirthDate = NullIfBlank(birthEvent.Date);
+                person.BirthPlaceId = birthEvent.PlaceId;
+                person.BirthPlace = birthEvent.Place;
+            }
+
+            var deathEvent = deathId is { } d
+                ? events.LastOrDefault(entry => entry.OwnerId == person.Id && entry.EventTypeId == d)
+                : null;
+            if (deathEvent is not null)
+            {
+                person.DeathDate = NullIfBlank(deathEvent.Date);
+                person.DeathPlaceId = deathEvent.PlaceId;
+                person.DeathPlace = deathEvent.Place;
+            }
+        }
+    }
+
+    private static async Task<int> CountDatedPeopleAsync(
+        GenealogyDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var personIds = new List<int>();
+        var (birthId, deathId) = await GetVitalFactTypeIdsAsync(db, cancellationToken);
+        var vitalTypeIds = new[] { birthId, deathId }
+            .Where(id => id.HasValue)
+            .Select(id => id.GetValueOrDefault())
+            .ToList();
+        if (vitalTypeIds.Count > 0)
+        {
+            var eventOwnerIds = await db.Events.AsNoTracking()
+                .Where(entry =>
+                    entry.OwnerType == FactRecordType.Person &&
+                    vitalTypeIds.Contains(entry.EventTypeId))
+                .Select(entry => entry.OwnerId)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+            personIds.AddRange(eventOwnerIds);
+        }
+
+        return personIds.Distinct().Count();
+    }
+
+    private static string? NullIfBlank(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
     private static void CopyPerson(Person source, Person target)
     {
         target.GivenName = source.GivenName;
         target.Surname = source.Surname;
         target.Nickname = source.Nickname;
         target.Sex = source.Sex;
-        target.BirthDate = source.BirthDate;
-        target.BirthPlaceId = source.BirthPlaceId;
-        target.DeathDate = source.DeathDate;
-        target.DeathPlaceId = source.DeathPlaceId;
         target.UpdatedUtc = source.UpdatedUtc;
     }
 

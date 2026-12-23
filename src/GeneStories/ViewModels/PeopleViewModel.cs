@@ -285,7 +285,8 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
     [RelayCommand]
     private async Task AddPersonAsync()
     {
-        var editor = new PersonEditorViewModel(null, _places);
+        var factTypes = (await _repository.GetFactTypesPageAsync()).FactTypes;
+        var editor = new PersonEditorViewModel(null, _places, factTypes);
         if (!await _dialogs.ShowPersonEditorAsync(editor))
             return;
         await SaveEditorAsync(editor);
@@ -328,6 +329,12 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
 
             editor.ApplyTo(person);
             var id = await _repository.SavePersonAsync(person);
+
+            if (editor.IsNew)
+            {
+                foreach (var entry in editor.BuildVitalEvents(id, DateTime.UtcNow))
+                    await _repository.SaveEventAsync(entry);
+            }
 
             SelectedPerson = null; // will be reselected in LoadAsync
             await LoadAsync();

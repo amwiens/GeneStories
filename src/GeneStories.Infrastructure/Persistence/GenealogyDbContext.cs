@@ -30,20 +30,8 @@ public class GenealogyDbContext : DbContext
             entity.Property(p => p.GivenName).HasMaxLength(120);
             entity.Property(p => p.Surname).HasMaxLength(160);
             entity.Property(p => p.Nickname).HasMaxLength(120);
-            entity.Property(p => p.BirthDate).HasMaxLength(80);
-            entity.Property(p => p.DeathDate).HasMaxLength(80);
             entity.HasIndex(p => p.Surname);
             entity.HasIndex(p => p.GivenName);
-
-            entity.HasOne(p => p.BirthPlace)
-                .WithMany()
-                .HasForeignKey(p => p.BirthPlaceId)
-                .OnDelete(DeleteBehavior.SetNull);
-
-            entity.HasOne(p => p.DeathPlace)
-                .WithMany()
-                .HasForeignKey(p => p.DeathPlaceId)
-                .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<Family>(entity =>

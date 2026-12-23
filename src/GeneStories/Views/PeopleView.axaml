@@ -204,27 +204,6 @@
                                         </Grid>
                                     </StackPanel>
 
-                                    <StackPanel Spacing="12">
-                                        <TextBlock Classes="section-label" Text="LIFE &amp; PLACES" />
-                                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
-                                            <StackPanel Spacing="4">
-                                                <TextBlock Classes="field-label" Text="Born" />
-                                                <TextBlock Classes="body" Text="{Binding BirthDate, TargetNullValue=Not recorded}" />
-                                            </StackPanel>
-                                            <StackPanel Grid.Column="1" Spacing="4">
-                                                <TextBlock Classes="field-label" Text="Birthplace" />
-                                                <TextBlock Classes="body" Text="{Binding BirthPlace.Name, FallbackValue=Not recorded, TargetNullValue=Not recorded}" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                            <StackPanel Grid.Row="1" Spacing="4">
-                                                <TextBlock Classes="field-label" Text="Died" />
-                                                <TextBlock Classes="body" Text="{Binding DeathDate, TargetNullValue=�}" />
-                                            </StackPanel>
-                                            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
-                                                <TextBlock Classes="field-label" Text="Place of death" />
-                                                <TextBlock Classes="body" Text="{Binding DeathPlace.Name, FallbackValue=Not recorded, TargetNullValue=Not recorded}" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </Grid>
-                                    </StackPanel>
                                 </StackPanel>
 
                                 <StackPanel Spacing="12">

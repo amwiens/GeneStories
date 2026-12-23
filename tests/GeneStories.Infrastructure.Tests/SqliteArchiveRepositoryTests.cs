@@ -15,7 +15,6 @@ public class SqliteArchiveRepositoryTests
             GivenName = "Ada",
             Surname = "Lovelace",
             Sex = Sex.Female,
-            BirthDate = "10 Dec 1815",
         }, TestContext.Current.CancellationToken);
 
         var page = await archive.Repository.GetPeoplePageAsync(TestContext.Current.CancellationToken);
@@ -24,7 +23,6 @@ public class SqliteArchiveRepositoryTests
         Assert.Equal(personId, person.Id);
         Assert.Equal("Ada Lovelace", person.FullName);
         Assert.Equal(Sex.Female, person.Sex);
-        Assert.Equal("10 Dec 1815", person.BirthDate);
     }
 
     [Fact]
@@ -677,6 +675,47 @@ public class SqliteArchiveRepositoryTests
         Assert.Equal(birth.Sentence, entry.Sentence);
         Assert.Equal(created, entry.CreatedUtc);
         Assert.Equal(created, entry.ModifiedUtc);
+    }
+
+    [Fact]
+    public async Task GetPeoplePageAsync_UsesVitalEventsForBirthAndDeathFields()
+    {
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
+        var birthPlaceId = await archive.Repository.SavePlaceAsync(
+            new Place { Name = "London" }, TestContext.Current.CancellationToken);
+        var deathPlaceId = await archive.Repository.SavePlaceAsync(
+            new Place { Name = "Paris" }, TestContext.Current.CancellationToken);
+        var personId = await archive.Repository.SavePersonAsync(
+            new Person { GivenName = "Ada" }, TestContext.Current.CancellationToken);
+
+        var factTypes = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
+        var birth = factTypes.FactTypes.First(factType => factType.Name == "Birth");
+        var death = factTypes.FactTypes.First(factType => factType.Name == "Death");
+        await archive.Repository.SaveEventAsync(new GenealogyEvent
+        {
+            EventTypeId = birth.Id,
+            OwnerType = FactRecordType.Person,
+            OwnerId = personId,
+            Date = "10 Dec 1815",
+            PlaceId = birthPlaceId,
+        }, TestContext.Current.CancellationToken);
+        await archive.Repository.SaveEventAsync(new GenealogyEvent
+        {
+            EventTypeId = death.Id,
+            OwnerType = FactRecordType.Person,
+            OwnerId = personId,
+            Date = "27 Nov 1852",
+            PlaceId = deathPlaceId,
+        }, TestContext.Current.CancellationToken);
+
+        var page = await archive.Repository.GetPeoplePageAsync(TestContext.Current.CancellationToken);
+
+        var person = Assert.Single(page.People);
+        Assert.Equal("10 Dec 1815", person.BirthDate);
+        Assert.Equal("London", person.BirthPlace?.Name);
+        Assert.Equal("27 Nov 1852", person.DeathDate);
+        Assert.Equal("Paris", person.DeathPlace?.Name);
+        Assert.Equal("10 Dec 1815 – 27 Nov 1852", person.Lifespan);
     }
 
     [Fact]

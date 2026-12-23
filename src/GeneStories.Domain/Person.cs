@@ -11,12 +11,24 @@ public class Person
     public string? Nickname { get; set; }
     public Sex Sex { get; set; } = Sex.Unknown;
 
+    // Vital details live in GenealogyEvent rows. These helpers are populated by
+    // the repository for display only and are not stored in the People table.
+    [NotMapped]
     public string? BirthDate { get; set; }
+
+    [NotMapped]
     public int? BirthPlaceId { get; set; }
+
+    [NotMapped]
     public Place? BirthPlace { get; set; }
 
+    [NotMapped]
     public string? DeathDate { get; set; }
+
+    [NotMapped]
     public int? DeathPlaceId { get; set; }
+
+    [NotMapped]
     public Place? DeathPlace { get; set; }
 
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;

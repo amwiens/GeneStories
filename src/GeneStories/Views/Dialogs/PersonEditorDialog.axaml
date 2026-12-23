@@ -50,7 +50,6 @@
                         </Border>
                         <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
                             <TextBlock Classes="h2" Text="{Binding PreviewName}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Classes="caption" Text="{Binding LifespanPreview}" />
                         </StackPanel>
                     </Grid>
 
@@ -80,16 +79,22 @@
                         </Grid>
                     </StackPanel>
 
-                    <StackPanel Spacing="12">
+                    <StackPanel Spacing="12" IsVisible="{Binding ShowLifeAndPlaces}">
                         <TextBlock Classes="section-label" Text="LIFE &amp; PLACES" />
-                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="12">
                             <StackPanel Spacing="6">
                                 <TextBlock Classes="field-label" Text="Born" />
                                 <TextBox PlaceholderText="e.g. 9 Jun 1882" Text="{Binding BirthDate, Mode=TwoWay}" />
                             </StackPanel>
                             <StackPanel Grid.Column="1" Spacing="6">
                                 <TextBlock Classes="field-label" Text="Birthplace" />
-                                <ComboBox ItemsSource="{Binding PlaceOptions}" SelectedItem="{Binding SelectedBirthPlace, Mode=TwoWay}" />
+                                <AutoCompleteBox ItemsSource="{Binding PlaceOptions}"
+                                                 SelectedItem="{Binding SelectedBirthPlace, Mode=TwoWay}"
+                                                 ValueMemberBinding="{Binding Label}"
+                                                 FilterMode="ContainsOrdinal"
+                                                 MinimumPrefixLength="0"
+                                                 MinimumPopulateDelay="0"
+                                                 PlaceholderText="Select a place" />
                             </StackPanel>
                             <StackPanel Grid.Row="1" Spacing="6">
                                 <TextBlock Classes="field-label" Text="Died" />
@@ -97,9 +102,32 @@
                             </StackPanel>
                             <StackPanel Grid.Row="1" Grid.Column="1" Spacing="6">
                                 <TextBlock Classes="field-label" Text="Place of death" />
-                                <ComboBox ItemsSource="{Binding PlaceOptions}" SelectedItem="{Binding SelectedDeathPlace, Mode=TwoWay}" />
+                                <AutoCompleteBox ItemsSource="{Binding PlaceOptions}"
+                                                 SelectedItem="{Binding SelectedDeathPlace, Mode=TwoWay}"
+                                                 ValueMemberBinding="{Binding Label}"
+                                                 FilterMode="ContainsOrdinal"
+                                                 MinimumPrefixLength="0"
+                                                 MinimumPopulateDelay="0"
+                                                 PlaceholderText="Select a place" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="2" Spacing="6">
+                                <TextBlock Classes="field-label" Text="Burial" />
+                                <TextBox PlaceholderText="e.g. 15 Mar 1964" Text="{Binding BurialDate, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="2" Grid.Column="1" Spacing="6">
+                                <TextBlock Classes="field-label" Text="Burial place" />
+                                <AutoCompleteBox ItemsSource="{Binding PlaceOptions}"
+                                                 SelectedItem="{Binding SelectedBurialPlace, Mode=TwoWay}"
+                                                 ValueMemberBinding="{Binding Label}"
+                                                 FilterMode="ContainsOrdinal"
+                                                 MinimumPrefixLength="0"
+                                                 MinimumPopulateDelay="0"
+                                                 PlaceholderText="Select a place" />
                             </StackPanel>
                         </Grid>
+                        <TextBlock Classes="caption"
+                                   Text="These details are saved as events. Leave a date and place blank to skip it."
+                                   TextWrapping="Wrap" />
                     </StackPanel>
 
                 </StackPanel>
