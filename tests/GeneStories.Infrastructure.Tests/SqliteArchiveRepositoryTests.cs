@@ -67,7 +67,6 @@ public class SqliteArchiveRepositoryTests
             {
                 Partner1Id = partnerOneId,
                 Partner2Id = partnerTwoId,
-                MarriageDate = "1902",
             },
             [new FamilyChildLink(childId, ChildRelationship.Biological)], TestContext.Current.CancellationToken);
 
@@ -77,7 +76,7 @@ public class SqliteArchiveRepositoryTests
         Assert.Equal(familyId, family.Id);
         Assert.Equal("Arthur Ashford", family.Partner1?.FullName);
         Assert.Equal("Eleanor Whitmore", family.Partner2?.FullName);
-        Assert.Equal("1902", family.MarriageDate);
+        Assert.Equal("Marriage not recorded", family.MarriageLabel);
         Assert.Equal("1 child", family.ChildrenLabel);
         Assert.Equal(childId, Assert.Single(family.Children).ChildId);
     }
@@ -233,7 +232,7 @@ public class SqliteArchiveRepositoryTests
         await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
 
         var familyId = await archive.Repository.SaveFamilyAsync(
-            new Family { MarriageDate = "1902" },
+            new Family(),
             Array.Empty<FamilyChildLink>(), TestContext.Current.CancellationToken);
         var firstMediaId = await archive.Repository.AddMediaAsync(new MediaItem
         {
@@ -400,7 +399,7 @@ public class SqliteArchiveRepositoryTests
         await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
 
         var familyId = await archive.Repository.SaveFamilyAsync(
-            new Family { MarriageDate = "1902" },
+            new Family(),
             Array.Empty<FamilyChildLink>(), TestContext.Current.CancellationToken);
         var websiteId = await archive.Repository.AddWebsiteAsync(new Website
         {
@@ -716,6 +715,33 @@ public class SqliteArchiveRepositoryTests
         Assert.Equal("27 Nov 1852", person.DeathDate);
         Assert.Equal("Paris", person.DeathPlace?.Name);
         Assert.Equal("10 Dec 1815 – 27 Nov 1852", person.Lifespan);
+    }
+
+    [Fact]
+    public async Task GetFamiliesPageAsync_UsesMarriageEventsForMarriageLabel()
+    {
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
+        var placeId = await archive.Repository.SavePlaceAsync(
+            new Place { Name = "Ashford" }, TestContext.Current.CancellationToken);
+        var familyId = await archive.Repository.SaveFamilyAsync(
+            new Family(), Array.Empty<FamilyChildLink>(), TestContext.Current.CancellationToken);
+        var factTypes = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
+        var marriage = MarriageFactTypes.FindMarriage(factTypes.FactTypes)!;
+        await archive.Repository.SaveEventAsync(new GenealogyEvent
+        {
+            EventTypeId = marriage.Id,
+            OwnerType = FactRecordType.Family,
+            OwnerId = familyId,
+            Date = "4 Oct 1902",
+            PlaceId = placeId,
+        }, TestContext.Current.CancellationToken);
+
+        var page = await archive.Repository.GetFamiliesPageAsync(TestContext.Current.CancellationToken);
+
+        var family = Assert.Single(page.Families);
+        Assert.Equal("Married 4 Oct 1902 · Ashford", family.MarriageLabel);
+        var link = Assert.Single(page.EventLinks[familyId]);
+        Assert.Equal("Marriage", link.EventTypeName);
     }
 
     [Fact]

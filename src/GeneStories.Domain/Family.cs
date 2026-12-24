@@ -12,10 +12,6 @@ public class Family
     public int? Partner2Id { get; set; }
     public Person? Partner2 { get; set; }
 
-    public string? MarriageDate { get; set; }
-    public int? MarriagePlaceId { get; set; }
-    public Place? MarriagePlace { get; set; }
-
     public string? Notes { get; set; }
 
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
@@ -42,20 +38,23 @@ public class Family
         _ => $"{Children.Count} children",
     };
 
+    /// <summary>
+    /// Marriage details are taken from the family's Marriage event, not stored on the family row.
+    /// </summary>
     [NotMapped]
-    public string MarriageLabel
+    public string MarriageLabel { get; set; } = "Marriage not recorded";
+
+    public static string FormatMarriageLabel(string? date, string? place)
     {
-        get
-        {
-            if (string.IsNullOrWhiteSpace(MarriageDate) && MarriagePlace is null)
-                return "Marriage not recorded";
-            var place = MarriagePlace?.Name;
-            if (!string.IsNullOrWhiteSpace(MarriageDate) && !string.IsNullOrWhiteSpace(place))
-                return $"Married {MarriageDate} · {place}";
-            return !string.IsNullOrWhiteSpace(MarriageDate)
-                ? $"Married {MarriageDate}"
-                : $"Married in {place}";
-        }
+        var trimmedDate = string.IsNullOrWhiteSpace(date) ? null : date.Trim();
+        var trimmedPlace = string.IsNullOrWhiteSpace(place) ? null : place.Trim();
+        if (trimmedDate is null && trimmedPlace is null)
+            return "Marriage not recorded";
+        if (trimmedDate is not null && trimmedPlace is not null)
+            return $"Married {trimmedDate} · {trimmedPlace}";
+        return trimmedDate is not null
+            ? $"Married {trimmedDate}"
+            : $"Married in {trimmedPlace}";
     }
 
     /// <summary>

@@ -1,4 +1,5 @@
 using GeneStories.Application.Abstractions;
+using GeneStories.Application.Models;
 using GeneStories.Domain;
 using GeneStories.Infrastructure;
 using GeneStories.Infrastructure.Persistence;
@@ -289,14 +290,133 @@ public class SqliteArchiveServiceTests
         Assert.Equal("Ada Lovelace", Assert.Single(page.People).FullName);
     }
 
+    [Fact]
+    public async Task CreateAsync_DoesNotCreateMarriageColumnsOnFamilies()
+    {
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
+
+        var columns = await ReadColumnsAsync(archive.Path, "Families", TestContext.Current.CancellationToken);
+
+        Assert.DoesNotContain("MarriageDate", columns);
+        Assert.DoesNotContain("MarriagePlaceId", columns);
+    }
+
+    [Fact]
+    public async Task CreateAsync_SeedsMarriageEventsForSampleFamilies()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "GeneStories.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, "archive.db");
+        var state = new ArchiveState();
+        var service = new SqliteArchiveService(state, new NullThumbnailService());
+
+        try
+        {
+            var result = await service.CreateAsync(
+                path, "Sample", seedSample: true, TestContext.Current.CancellationToken);
+            Assert.True(result.Success, result.Error);
+
+            var page = await new SqliteArchiveRepository(state)
+                .GetFamiliesPageAsync(TestContext.Current.CancellationToken);
+
+            Assert.Equal(3, page.Families.Count);
+            Assert.Contains(page.Families, family =>
+                family.MarriageLabel.StartsWith("Married 4 Oct 1902 · Ashford", StringComparison.Ordinal));
+            Assert.Contains(page.Families, family =>
+                family.MarriageLabel.StartsWith("Married 15 Jun 1935 · Manchester", StringComparison.Ordinal));
+            Assert.Contains(page.Families, family =>
+                family.MarriageLabel.StartsWith("Married 12 Nov 1966 · Boston", StringComparison.Ordinal));
+            Assert.All(page.Families, family =>
+                Assert.Contains(page.EventLinks[family.Id], link => link.EventTypeName == "Marriage"));
+        }
+        finally
+        {
+            service.Close();
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task OpenAsync_MovesMarriageDetailsToEventsAndRemovesColumnsFromAnOlderArchive()
+    {
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
+        var partnerOneId = await archive.Repository.SavePersonAsync(
+            new Person { GivenName = "Arthur" }, TestContext.Current.CancellationToken);
+        var partnerTwoId = await archive.Repository.SavePersonAsync(
+            new Person { GivenName = "Eleanor" }, TestContext.Current.CancellationToken);
+        var placeId = await archive.Repository.SavePlaceAsync(
+            new Place { Name = "Ashford" }, TestContext.Current.CancellationToken);
+        var familyId = await archive.Repository.SaveFamilyAsync(
+            new Family
+            {
+                Partner1Id = partnerOneId,
+                Partner2Id = partnerTwoId,
+                Notes = "Parish church",
+            },
+            Array.Empty<FamilyChildLink>(),
+            TestContext.Current.CancellationToken);
+
+        // Simulate an archive created before marriage details moved to the events table.
+        await using (var connection = new SqliteConnection($"Data Source={archive.Path};Pooling=False"))
+        {
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+            foreach (var sql in new[]
+            {
+                "ALTER TABLE Families ADD COLUMN \"MarriageDate\" TEXT NULL;",
+                "ALTER TABLE Families ADD COLUMN \"MarriagePlaceId\" INTEGER NULL;",
+                $"UPDATE Families SET \"MarriageDate\" = '4 Oct 1902', \"MarriagePlaceId\" = {placeId} WHERE \"Id\" = {familyId};",
+            })
+            {
+                await using var command = connection.CreateCommand();
+                command.CommandText = sql;
+                await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+            }
+        }
+
+        archive.Service.Close();
+        var reopened = new SqliteArchiveService(archive.State, new NullThumbnailService());
+
+        var result = await reopened.OpenAsync(archive.Path, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.Error);
+        var columns = await ReadColumnsAsync(archive.Path, "Families", TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("MarriageDate", columns);
+        Assert.DoesNotContain("MarriagePlaceId", columns);
+
+        var events = await archive.Repository.GetEventsAsync(FactRecordType.Family, familyId, TestContext.Current.CancellationToken);
+        var marriage = Assert.Single(events);
+        Assert.Equal("4 Oct 1902", marriage.Date);
+        Assert.Equal(placeId, marriage.PlaceId);
+        Assert.True(marriage.IsPrimary);
+
+        var page = await archive.Repository.GetFamiliesPageAsync(TestContext.Current.CancellationToken);
+        var family = Assert.Single(page.Families);
+        Assert.Equal("Married 4 Oct 1902 · Ashford", family.MarriageLabel);
+        Assert.Equal("Arthur", family.Partner1?.GivenName);
+        Assert.Equal("Eleanor", family.Partner2?.GivenName);
+        Assert.Equal("Parish church", family.Notes);
+
+        // A second open must not duplicate the migrated event.
+        archive.Service.Close();
+        var reopenedAgain = new SqliteArchiveService(archive.State, new NullThumbnailService());
+        Assert.True((await reopenedAgain.OpenAsync(archive.Path, TestContext.Current.CancellationToken)).Success);
+        Assert.Single(await archive.Repository.GetEventsAsync(FactRecordType.Family, familyId, TestContext.Current.CancellationToken));
+    }
+
     private static async Task<List<string>> ReadPeopleColumnsAsync(
         string path,
+        CancellationToken cancellationToken) =>
+        await ReadColumnsAsync(path, "People", cancellationToken);
+
+    private static async Task<List<string>> ReadColumnsAsync(
+        string path,
+        string table,
         CancellationToken cancellationToken)
     {
         await using var connection = new SqliteConnection($"Data Source={path};Pooling=False");
         await connection.OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT name FROM pragma_table_info('People')";
+        command.CommandText = $"SELECT name FROM pragma_table_info('{table}')";
 
         var columns = new List<string>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);

@@ -47,17 +47,14 @@ public partial class FamilyEditorViewModel : ObservableObject
 {
     private readonly IReadOnlyList<PersonOption> _childPersonOptions;
 
-    public FamilyEditorViewModel(Family? family, IReadOnlyList<Person> allPeople, IEnumerable<Place> places)
+    public FamilyEditorViewModel(Family? family, IReadOnlyList<Person> allPeople)
     {
         Id = family?.Id;
         PersonOptions = OptionLists.BuildPersonOptions(allPeople);
         _childPersonOptions = OptionLists.BuildPersonOptions(allPeople, includeNone: false);
-        PlaceOptions = OptionLists.BuildPlaceOptions(places);
 
         SelectedPartner1 = PersonOptions.FirstOrDefault(option => option.Value?.Id == family?.Partner1Id) ?? PersonOption.None;
         SelectedPartner2 = PersonOptions.FirstOrDefault(option => option.Value?.Id == family?.Partner2Id) ?? PersonOption.None;
-        MarriageDate = family?.MarriageDate ?? string.Empty;
-        SelectedMarriagePlace = PlaceOptions.FirstOrDefault(option => option.Value?.Id == family?.MarriagePlaceId) ?? PlaceOption.None;
         Notes = family?.Notes ?? string.Empty;
 
         Children = new ObservableCollection<ChildLinkEditorViewModel>();
@@ -76,7 +73,6 @@ public partial class FamilyEditorViewModel : ObservableObject
     public bool IsNew => Id is null;
     public string KindLabel => IsNew ? "New family" : "Family record";
     public List<PersonOption> PersonOptions { get; }
-    public List<PlaceOption> PlaceOptions { get; }
     public ObservableCollection<ChildLinkEditorViewModel> Children { get; }
 
     [ObservableProperty]
@@ -92,14 +88,6 @@ public partial class FamilyEditorViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanSave))]
     [NotifyPropertyChangedFor(nameof(ValidationMessage))]
     public partial PersonOption SelectedPartner2 { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MarriagePreview))]
-    public partial string MarriageDate { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MarriagePreview))]
-    public partial PlaceOption SelectedMarriagePlace { get; set; }
 
     [ObservableProperty]
     public partial string Notes { get; set; }
@@ -127,21 +115,6 @@ public partial class FamilyEditorViewModel : ObservableObject
             var left = SelectedPartner1.Value?.Initials ?? "?";
             var right = SelectedPartner2.Value?.Initials ?? "?";
             return $"{left}{right}";
-        }
-    }
-
-    public string MarriagePreview
-    {
-        get
-        {
-            var place = SelectedMarriagePlace.Value?.Name;
-            if (string.IsNullOrWhiteSpace(MarriageDate) && string.IsNullOrWhiteSpace(place))
-                return "Marriage not recorded";
-            if (!string.IsNullOrWhiteSpace(MarriageDate) && !string.IsNullOrWhiteSpace(place))
-                return $"Married {MarriageDate} · {place}";
-            return !string.IsNullOrWhiteSpace(MarriageDate)
-                ? $"Married {MarriageDate}"
-                : $"Married in {place}";
         }
     }
 
@@ -236,8 +209,6 @@ public partial class FamilyEditorViewModel : ObservableObject
     {
         family.Partner1Id = SelectedPartner1.Value?.Id;
         family.Partner2Id = SelectedPartner2.Value?.Id;
-        family.MarriageDate = string.IsNullOrWhiteSpace(MarriageDate) ? null : MarriageDate.Trim();
-        family.MarriagePlaceId = SelectedMarriagePlace.Value?.Id;
         family.Notes = string.IsNullOrWhiteSpace(Notes) ? null : Notes.Trim();
         family.UpdatedUtc = DateTime.UtcNow;
     }

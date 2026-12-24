@@ -184,9 +184,11 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
             ? _allFamilies
             : _allFamilies.Where(family =>
                 family.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                (family.MarriagePlace?.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
                 (family.Notes?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                family.Children.Any(child => child.ChildName.Contains(query, StringComparison.OrdinalIgnoreCase)))
+                family.Children.Any(child => child.ChildName.Contains(query, StringComparison.OrdinalIgnoreCase)) ||
+                (_eventLinks.TryGetValue(family.Id, out var links) && links.Any(link =>
+                    link.PlaceLabel.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    link.DateLabel.Contains(query, StringComparison.OrdinalIgnoreCase))))
                 .ToList();
 
         var selectedId = SelectedFamily?.Id;
@@ -308,7 +310,7 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
     [RelayCommand]
     private async Task AddFamilyAsync()
     {
-        var editor = new FamilyEditorViewModel(null, _people, _places);
+        var editor = new FamilyEditorViewModel(null, _people);
         if (!await _dialogs.ShowFamilyEditorAsync(editor))
             return;
         await SaveEditorAsync(editor);
@@ -321,7 +323,7 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
             return;
 
         var family = _allFamilies.FirstOrDefault(f => f.Id == SelectedFamily.Id) ?? SelectedFamily;
-        var editor = new FamilyEditorViewModel(family, _people, _places);
+        var editor = new FamilyEditorViewModel(family, _people);
         if (!await _dialogs.ShowFamilyEditorAsync(editor))
             return;
         await SaveEditorAsync(editor);

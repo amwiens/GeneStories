@@ -122,7 +122,6 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         var families = await db.Families.AsNoTracking()
             .Include(family => family.Partner1)
             .Include(family => family.Partner2)
-            .Include(family => family.MarriagePlace)
             .Include(family => family.Children)
                 .ThenInclude(child => child.Child)
             .OrderBy(family => family.Id)
@@ -148,6 +147,7 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         var mediaLinks = await GetMediaLinksAsync(db, MediaLinkType.Family, cancellationToken);
         var websiteLinks = await GetWebsiteLinksAsync(db, MediaLinkType.Family, cancellationToken);
         var eventLinks = await GetEventLinksAsync(db, FactRecordType.Family, cancellationToken);
+        await ApplyMarriageEventsToFamiliesAsync(db, families, eventLinks, cancellationToken);
 
         return new FamiliesPageData(
             families,
@@ -1053,12 +1053,37 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         target.UpdatedUtc = source.UpdatedUtc;
     }
 
+    /// <summary>
+    /// Marriage details live in the events table. Copy them onto the display-only
+    /// family property so the family header keeps working.
+    /// </summary>
+    private static async Task ApplyMarriageEventsToFamiliesAsync(
+        GenealogyDbContext db,
+        IReadOnlyList<Family> families,
+        IReadOnlyDictionary<int, IReadOnlyList<EventListItem>> eventLinks,
+        CancellationToken cancellationToken)
+    {
+        if (families.Count == 0)
+            return;
+
+        var factTypes = await db.FactTypes.AsNoTracking().ToListAsync(cancellationToken);
+        var marriageType = MarriageFactTypes.FindMarriage(factTypes);
+        if (marriageType is null)
+            return;
+
+        foreach (var family in families)
+        {
+            var marriageEvent = eventLinks.TryGetValue(family.Id, out var links)
+                ? links.LastOrDefault(entry => entry.EventTypeId == marriageType.Id)
+                : null;
+            family.MarriageLabel = Family.FormatMarriageLabel(marriageEvent?.DateLabel, marriageEvent?.PlaceLabel);
+        }
+    }
+
     private static void CopyFamily(Family source, Family target)
     {
         target.Partner1Id = source.Partner1Id;
         target.Partner2Id = source.Partner2Id;
-        target.MarriageDate = source.MarriageDate;
-        target.MarriagePlaceId = source.MarriagePlaceId;
         target.Notes = source.Notes;
         target.UpdatedUtc = source.UpdatedUtc;
     }

@@ -36,8 +36,6 @@ public class GenealogyDbContext : DbContext
 
         modelBuilder.Entity<Family>(entity =>
         {
-            entity.Property(f => f.MarriageDate).HasMaxLength(80);
-
             entity.HasOne(f => f.Partner1)
                 .WithMany(p => p.FamiliesAsPartner1)
                 .HasForeignKey(f => f.Partner1Id)
@@ -46,11 +44,6 @@ public class GenealogyDbContext : DbContext
             entity.HasOne(f => f.Partner2)
                 .WithMany(p => p.FamiliesAsPartner2)
                 .HasForeignKey(f => f.Partner2Id)
-                .OnDelete(DeleteBehavior.SetNull);
-
-            entity.HasOne(f => f.MarriagePlace)
-                .WithMany()
-                .HasForeignKey(f => f.MarriagePlaceId)
                 .OnDelete(DeleteBehavior.SetNull);
         });
 

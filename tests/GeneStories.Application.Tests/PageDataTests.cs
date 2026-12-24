@@ -47,7 +47,7 @@ public class PageDataTests
     [Fact]
     public void FamiliesPageData_KeepsRecordsThumbnailsAndMediaLinks()
     {
-        var family = new Family { MarriageDate = "1902" };
+        var family = new Family { MarriageLabel = "Married 1902 · London" };
         var person = new Person { GivenName = "Ada", Surname = "Lovelace" };
         var place = new Place { Name = "London" };
         var familyThumbnails = new Dictionary<int, byte[]> { [42] = [1, 2, 3] };

@@ -152,6 +152,7 @@ public sealed class SqliteArchiveService : IArchiveService
         await EnsureEventsTableAsync(db, cancellationToken);
         await EnsureEventDescriptionColumnAsync(db, cancellationToken);
         await RemovePersonVitalColumnsAsync(db, cancellationToken);
+        await RemoveFamilyMarriageColumnsAsync(db, cancellationToken);
     }
 
     /// <summary>
@@ -222,6 +223,138 @@ public sealed class SqliteArchiveService : IArchiveService
         {
             await ExecuteNonQueryAsync(connection, null, "PRAGMA foreign_keys = ON;", cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// Marriage details moved out of Families into the events table. Carry any existing
+    /// values over as Marriage events, then rebuild Families without the marriage columns.
+    /// </summary>
+    private static async Task RemoveFamilyMarriageColumnsAsync(
+        GenealogyDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var columns = await db.Database
+            .SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('Families')")
+            .ToListAsync(cancellationToken);
+
+        string[] marriageColumns = ["MarriageDate", "MarriagePlaceId"];
+        if (!marriageColumns.Any(column => columns.Contains(column, StringComparer.OrdinalIgnoreCase)))
+            return;
+
+        await BackfillMarriageEventsAsync(db, cancellationToken);
+
+        var indexes = await db.Database
+            .SqlQueryRaw<string>(
+                "SELECT sql AS Value FROM sqlite_master " +
+                "WHERE type = 'index' AND tbl_name = 'Families' AND sql IS NOT NULL")
+            .ToListAsync(cancellationToken);
+
+        var connection = db.Database.GetDbConnection();
+        if (connection.State != ConnectionState.Open)
+            await connection.OpenAsync(cancellationToken);
+
+        await ExecuteNonQueryAsync(connection, null, "PRAGMA foreign_keys = OFF;", cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            await ExecuteNonQueryAsync(connection, transaction, "DROP TABLE IF EXISTS \"Families_new\";", cancellationToken);
+            await ExecuteNonQueryAsync(connection, transaction,
+                "CREATE TABLE \"Families_new\" (" +
+                "\"Id\" INTEGER NOT NULL CONSTRAINT \"PK_Families\" PRIMARY KEY AUTOINCREMENT, " +
+                "\"Partner1Id\" INTEGER NULL, " +
+                "\"Partner2Id\" INTEGER NULL, " +
+                "\"Notes\" TEXT NULL, " +
+                "\"CreatedUtc\" TEXT NOT NULL, " +
+                "\"UpdatedUtc\" TEXT NOT NULL, " +
+                "CONSTRAINT \"FK_Families_People_Partner1Id\" " +
+                "FOREIGN KEY (\"Partner1Id\") REFERENCES \"People\" (\"Id\") ON DELETE SET NULL, " +
+                "CONSTRAINT \"FK_Families_People_Partner2Id\" " +
+                "FOREIGN KEY (\"Partner2Id\") REFERENCES \"People\" (\"Id\") ON DELETE SET NULL);", cancellationToken);
+            await ExecuteNonQueryAsync(connection, transaction,
+                "INSERT INTO \"Families_new\" " +
+                "(\"Id\", \"Partner1Id\", \"Partner2Id\", \"Notes\", \"CreatedUtc\", \"UpdatedUtc\") " +
+                "SELECT \"Id\", \"Partner1Id\", \"Partner2Id\", \"Notes\", \"CreatedUtc\", \"UpdatedUtc\" " +
+                "FROM \"Families\";", cancellationToken);
+            await ExecuteNonQueryAsync(connection, transaction, "DROP TABLE \"Families\";", cancellationToken);
+            await ExecuteNonQueryAsync(connection, transaction,
+                "ALTER TABLE \"Families_new\" RENAME TO \"Families\";", cancellationToken);
+
+            foreach (var index in indexes)
+            {
+                if (marriageColumns.Any(column => index.Contains(column, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+                await ExecuteNonQueryAsync(connection, transaction, index, cancellationToken);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+        finally
+        {
+            await ExecuteNonQueryAsync(connection, null, "PRAGMA foreign_keys = ON;", cancellationToken);
+        }
+    }
+
+    private static async Task BackfillMarriageEventsAsync(
+        GenealogyDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var legacyRows = await db.Database
+            .SqlQueryRaw<LegacyFamilyMarriage>(
+                "SELECT \"Id\" AS Id, \"MarriageDate\" AS MarriageDate, \"MarriagePlaceId\" AS MarriagePlaceId " +
+                "FROM \"Families\" " +
+                "WHERE \"MarriageDate\" IS NOT NULL OR \"MarriagePlaceId\" IS NOT NULL")
+            .ToListAsync(cancellationToken);
+
+        if (legacyRows.Count == 0)
+            return;
+
+        var factTypes = await db.FactTypes.AsNoTracking().ToListAsync(cancellationToken);
+        var marriageType = MarriageFactTypes.FindMarriage(factTypes);
+        if (marriageType is null)
+            return;
+
+        var existingOwnerIds = await db.Events.AsNoTracking()
+            .Where(entry => entry.OwnerType == FactRecordType.Family && entry.EventTypeId == marriageType.Id)
+            .Select(entry => entry.OwnerId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        var now = DateTime.UtcNow;
+        foreach (var row in legacyRows)
+        {
+            var date = string.IsNullOrWhiteSpace(row.MarriageDate) ? null : row.MarriageDate.Trim();
+            if (date is null && row.MarriagePlaceId is null)
+                continue;
+            if (existingOwnerIds.Contains(row.Id))
+                continue;
+
+            db.Events.Add(new GenealogyEvent
+            {
+                EventTypeId = marriageType.Id,
+                OwnerType = FactRecordType.Family,
+                OwnerId = row.Id,
+                Date = date,
+                PlaceId = row.MarriagePlaceId,
+                IsPrimary = true,
+                Sentence = marriageType.Sentence,
+                CreatedUtc = now,
+                ModifiedUtc = now,
+            });
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private sealed class LegacyFamilyMarriage
+    {
+        public int Id { get; set; }
+        public string? MarriageDate { get; set; }
+        public int? MarriagePlaceId { get; set; }
     }
 
     private static async Task ExecuteNonQueryAsync(

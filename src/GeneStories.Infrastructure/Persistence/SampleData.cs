@@ -86,8 +86,6 @@ public static class SampleData
         {
             Partner1 = arthur,
             Partner2 = eleanor,
-            MarriageDate = "4 Oct 1902",
-            MarriagePlace = ashford,
             Notes = "Married at the parish church in Ashford. The wedding photograph is held in the archive.",
             CreatedUtc = now.AddDays(-40),
             UpdatedUtc = now.AddDays(-40),
@@ -100,8 +98,6 @@ public static class SampleData
         {
             Partner1 = henry,
             Partner2 = rose,
-            MarriageDate = "15 Jun 1935",
-            MarriagePlace = manchester,
             Notes = "Henry and Rose lived on Ivy Street, a short walk from the mill.",
             CreatedUtc = now.AddDays(-17),
             UpdatedUtc = now.AddDays(-17),
@@ -113,8 +109,6 @@ public static class SampleData
         {
             Partner1 = david,
             Partner2 = margaretChen,
-            MarriageDate = "12 Nov 1966",
-            MarriagePlace = boston,
             Notes = "Married in Boston after David's fellowship at Harvard. Two ceremonies were held, " +
                     "one in Boston and a tea ceremony in Shanghai the following spring.",
             CreatedUtc = now.AddDays(-6),
@@ -122,6 +116,13 @@ public static class SampleData
         };
         davidFamily.Children.Add(Child(davidFamily, clara, ChildRelationship.Biological));
         davidFamily.Children.Add(Child(davidFamily, michael, ChildRelationship.Biological));
+
+        var familyMarriages = new (Family Family, string Date, Place Place)[]
+        {
+            (arthurFamily, "4 Oct 1902", ashford),
+            (henryFamily, "15 Jun 1935", manchester),
+            (davidFamily, "12 Nov 1966", boston),
+        };
 
         db.Families.AddRange(arthurFamily, henryFamily, davidFamily);
         db.ArchiveInfo.Add(new ArchiveInfo
@@ -133,6 +134,7 @@ public static class SampleData
 
         await db.SaveChangesAsync();
         await AddVitalEventsAsync(db, samplePeople, now);
+        await AddMarriageEventsAsync(db, familyMarriages, now);
 
         if (!string.IsNullOrWhiteSpace(libraryDirectory))
         {
@@ -252,6 +254,38 @@ public static class SampleData
                     ModifiedUtc = now,
                 });
             }
+        }
+
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Sample marriages are stored as family events, the same way user-entered ones are.
+    /// </summary>
+    private static async Task AddMarriageEventsAsync(
+        GenealogyDbContext db,
+        IReadOnlyList<(Family Family, string Date, Place Place)> marriages,
+        DateTime now)
+    {
+        var factTypes = await db.FactTypes.AsNoTracking().ToListAsync();
+        var marriageType = MarriageFactTypes.FindMarriage(factTypes);
+        if (marriageType is null)
+            return;
+
+        foreach (var (family, date, place) in marriages)
+        {
+            db.Events.Add(new GenealogyEvent
+            {
+                EventTypeId = marriageType.Id,
+                OwnerType = FactRecordType.Family,
+                OwnerId = family.Id,
+                Date = Clean(date),
+                PlaceId = place.Id,
+                IsPrimary = true,
+                Sentence = marriageType.Sentence,
+                CreatedUtc = now,
+                ModifiedUtc = now,
+            });
         }
 
         await db.SaveChangesAsync();
