@@ -28,20 +28,26 @@ public class PageDataTests
         {
             [42] = [website],
         };
+        var personEvent = new EventListItem(1, 10, "Birth", "10 Dec 1815", 5, 6, "London", "Home birth", "Born in London.", true, false);
+        var eventLinks = new Dictionary<int, IReadOnlyList<EventListItem>>
+        {
+            [42] = [personEvent],
+        };
 
-        var page = new PeoplePageData([person], [place], thumbnails, mediaLinks, websiteLinks);
+        var page = new PeoplePageData([person], [place], thumbnails, mediaLinks, websiteLinks, eventLinks);
 
         Assert.Same(person, Assert.Single(page.People));
         Assert.Same(place, Assert.Single(page.Places));
         Assert.Equal([1, 2, 3], page.PrimaryThumbnails[42]);
         Assert.Same(media, Assert.Single(page.MediaLinks[42]));
         Assert.Same(website, Assert.Single(page.WebsiteLinks[42]));
+        Assert.Same(personEvent, Assert.Single(page.EventLinks[42]));
     }
 
     [Fact]
     public void FamiliesPageData_KeepsRecordsThumbnailsAndMediaLinks()
     {
-        var family = new Family { MarriageDate = "1902" };
+        var family = new Family { MarriageLabel = "Married 1902 · London" };
         var person = new Person { GivenName = "Ada", Surname = "Lovelace" };
         var place = new Place { Name = "London" };
         var familyThumbnails = new Dictionary<int, byte[]> { [42] = [1, 2, 3] };
@@ -63,6 +69,11 @@ public class PageDataTests
         {
             [42] = [website],
         };
+        var familyEvent = new EventListItem(3, 60, "Marriage", "1 Jan 1900", 1, null, "London", string.Empty, "Married.", true, false);
+        var eventLinks = new Dictionary<int, IReadOnlyList<EventListItem>>
+        {
+            [42] = [familyEvent],
+        };
 
         var page = new FamiliesPageData(
             [family],
@@ -71,7 +82,8 @@ public class PageDataTests
             familyThumbnails,
             personThumbnails,
             mediaLinks,
-            websiteLinks);
+            websiteLinks,
+            eventLinks);
 
         Assert.Same(family, Assert.Single(page.Families));
         Assert.Same(person, Assert.Single(page.People));
@@ -80,6 +92,7 @@ public class PageDataTests
         Assert.Equal([4, 5, 6], page.PersonThumbnails[7]);
         Assert.Same(media, Assert.Single(page.MediaLinks[42]));
         Assert.Same(website, Assert.Single(page.WebsiteLinks[42]));
+        Assert.Same(familyEvent, Assert.Single(page.EventLinks[42]));
     }
 
     [Fact]

@@ -204,27 +204,113 @@
                                         </Grid>
                                     </StackPanel>
 
-                                    <StackPanel Spacing="12">
-                                        <TextBlock Classes="section-label" Text="LIFE &amp; PLACES" />
-                                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
-                                            <StackPanel Spacing="4">
-                                                <TextBlock Classes="field-label" Text="Born" />
-                                                <TextBlock Classes="body" Text="{Binding BirthDate, TargetNullValue=Not recorded}" />
+                                </StackPanel>
+
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock Classes="section-label" Text="EVENTS" />
+                                            <TextBlock Classes="caption" Text="{Binding PersonEventSummary}" />
+                                        </StackPanel>
+                                        <Button Grid.Column="1"
+                                                Classes="secondary"
+                                                Padding="10,7"
+                                                VerticalAlignment="Center"
+                                                Command="{Binding AddPersonEventCommand}"
+                                                ToolTip.Tip="Add event">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <Path Classes="icon small" Data="M5 12h14 M12 5v14" />
+                                                <TextBlock Text="Add" FontSize="12" />
                                             </StackPanel>
-                                            <StackPanel Grid.Column="1" Spacing="4">
-                                                <TextBlock Classes="field-label" Text="Birthplace" />
-                                                <TextBlock Classes="body" Text="{Binding BirthPlace.Name, FallbackValue=Not recorded, TargetNullValue=Not recorded}" TextWrapping="Wrap" />
+                                        </Button>
+                                        <Button Grid.Column="2"
+                                                Classes="secondary"
+                                                Padding="10,7"
+                                                VerticalAlignment="Center"
+                                                Command="{Binding EditPersonEventCommand}"
+                                                IsVisible="{Binding HasSelectedPersonEvent}"
+                                                ToolTip.Tip="Edit selected event">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <Path Classes="icon small" Data="M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                                                <TextBlock Text="Edit" FontSize="12" />
                                             </StackPanel>
-                                            <StackPanel Grid.Row="1" Spacing="4">
-                                                <TextBlock Classes="field-label" Text="Died" />
-                                                <TextBlock Classes="body" Text="{Binding DeathDate, TargetNullValue=�}" />
+                                        </Button>
+                                        <Button Grid.Column="3"
+                                                Classes="danger"
+                                                Padding="10,7"
+                                                VerticalAlignment="Center"
+                                                Command="{Binding DeletePersonEventCommand}"
+                                                IsVisible="{Binding HasSelectedPersonEvent}"
+                                                ToolTip.Tip="Delete selected event">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <Path Classes="icon small danger" Data="M3 6h18 M8 6V4h8v2 M19 6l-1 14H6L5 6 M10 11v6 M14 11v6" />
+                                                <TextBlock Text="Delete" FontSize="12" />
                                             </StackPanel>
-                                            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
-                                                <TextBlock Classes="field-label" Text="Place of death" />
-                                                <TextBlock Classes="body" Text="{Binding DeathPlace.Name, FallbackValue=Not recorded, TargetNullValue=Not recorded}" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </Grid>
-                                    </StackPanel>
+                                        </Button>
+                                    </Grid>
+
+                                    <ListBox ItemsSource="{Binding PersonEvents}"
+                                             SelectedItem="{Binding SelectedPersonEvent, Mode=TwoWay}"
+                                             IsVisible="{Binding HasPersonEvents}"
+                                             Background="Transparent"
+                                             BorderThickness="0"
+                                             Padding="0">
+                                        <ListBox.Styles>
+                                            <Style Selector="ListBoxItem">
+                                                <Setter Property="Padding" Value="0" />
+                                                <Setter Property="Margin" Value="0,0,0,8" />
+                                                <Setter Property="MinHeight" Value="0" />
+                                                <Setter Property="Background" Value="Transparent" />
+                                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                            </Style>
+                                            <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+                                                <Setter Property="Background" Value="Transparent" />
+                                            </Style>
+                                        </ListBox.Styles>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="appModels:EventListItem">
+                                                <Border Classes="inset" Padding="10">
+                                                    <StackPanel Spacing="4">
+                                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                                            <TextBlock Text="{Binding EventTypeName}"
+                                                                       FontSize="12.5"
+                                                                       FontWeight="SemiBold"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                            <Border Grid.Column="1"
+                                                                    Classes="chip"
+                                                                    Padding="7,1"
+                                                                    IsVisible="{Binding HasFlags}">
+                                                                <TextBlock Classes="caption"
+                                                                           FontSize="10"
+                                                                           Text="{Binding FlagsLabel}" />
+                                                            </Border>
+                                                        </Grid>
+                                                        <TextBlock Text="{Binding DateAndPlaceLabel}"
+                                                                   Classes="caption"
+                                                                   FontSize="10.5"
+                                                                   TextWrapping="Wrap"
+                                                                   IsVisible="{Binding HasDateOrPlace}" />
+                                                        <TextBlock Text="{Binding Description}"
+                                                                   Classes="caption"
+                                                                   FontSize="10.5"
+                                                                   TextWrapping="Wrap"
+                                                                   IsVisible="{Binding HasDescription}" />
+                                                        <TextBlock Text="{Binding Sentence}"
+                                                                   Classes="caption"
+                                                                   FontSize="10.5"
+                                                                   TextWrapping="Wrap"
+                                                                   IsVisible="{Binding HasSentence}" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+
+                                    <Border Classes="inset" Padding="12" IsVisible="{Binding !HasPersonEvents}">
+                                        <TextBlock Classes="caption"
+                                                   Text="No events are recorded for this person yet."
+                                                   TextWrapping="Wrap" />
+                                    </Border>
                                 </StackPanel>
 
                                 <StackPanel Spacing="12">

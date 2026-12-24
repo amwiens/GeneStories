@@ -1,4 +1,5 @@
 using GeneStories.Domain;
+using Microsoft.EntityFrameworkCore;
 
 namespace GeneStories.Infrastructure.Persistence;
 
@@ -73,16 +74,18 @@ public static class SampleData
             "8 Aug 1974", edinburgh, null, null,
             now.AddDays(-1));
 
+        var samplePeople = new[]
+        {
+            arthur, eleanor, margaret, henry, thomas, rose, david, susan,
+            margaretChen, clara, michael, james, eleanorGrace,
+        };
         db.Places.AddRange(ashford, whitmore, manchester, london, boston, ellisIsland, edinburgh, shanghai);
-        db.People.AddRange(arthur, eleanor, margaret, henry, thomas, rose, david, susan,
-            margaretChen, clara, michael, james, eleanorGrace);
+        db.People.AddRange(samplePeople);
 
         var arthurFamily = new Family
         {
             Partner1 = arthur,
             Partner2 = eleanor,
-            MarriageDate = "4 Oct 1902",
-            MarriagePlace = ashford,
             Notes = "Married at the parish church in Ashford. The wedding photograph is held in the archive.",
             CreatedUtc = now.AddDays(-40),
             UpdatedUtc = now.AddDays(-40),
@@ -95,8 +98,6 @@ public static class SampleData
         {
             Partner1 = henry,
             Partner2 = rose,
-            MarriageDate = "15 Jun 1935",
-            MarriagePlace = manchester,
             Notes = "Henry and Rose lived on Ivy Street, a short walk from the mill.",
             CreatedUtc = now.AddDays(-17),
             UpdatedUtc = now.AddDays(-17),
@@ -108,8 +109,6 @@ public static class SampleData
         {
             Partner1 = david,
             Partner2 = margaretChen,
-            MarriageDate = "12 Nov 1966",
-            MarriagePlace = boston,
             Notes = "Married in Boston after David's fellowship at Harvard. Two ceremonies were held, " +
                     "one in Boston and a tea ceremony in Shanghai the following spring.",
             CreatedUtc = now.AddDays(-6),
@@ -117,6 +116,13 @@ public static class SampleData
         };
         davidFamily.Children.Add(Child(davidFamily, clara, ChildRelationship.Biological));
         davidFamily.Children.Add(Child(davidFamily, michael, ChildRelationship.Biological));
+
+        var familyMarriages = new (Family Family, string Date, Place Place)[]
+        {
+            (arthurFamily, "4 Oct 1902", ashford),
+            (henryFamily, "15 Jun 1935", manchester),
+            (davidFamily, "12 Nov 1966", boston),
+        };
 
         db.Families.AddRange(arthurFamily, henryFamily, davidFamily);
         db.ArchiveInfo.Add(new ArchiveInfo
@@ -127,6 +133,8 @@ public static class SampleData
         });
 
         await db.SaveChangesAsync();
+        await AddVitalEventsAsync(db, samplePeople, now);
+        await AddMarriageEventsAsync(db, familyMarriages, now);
 
         if (!string.IsNullOrWhiteSpace(libraryDirectory))
         {
@@ -198,6 +206,93 @@ public static class SampleData
             Notes = notes,
         };
     }
+
+    /// <summary>
+    /// Sample vital details are stored as events, the same way user-entered ones are.
+    /// </summary>
+    private static async Task AddVitalEventsAsync(
+        GenealogyDbContext db,
+        IReadOnlyList<Person> people,
+        DateTime now)
+    {
+        var factTypes = await db.FactTypes.AsNoTracking().ToListAsync();
+        var birthType = VitalFactTypes.FindBirth(factTypes);
+        var deathType = VitalFactTypes.FindDeath(factTypes);
+
+        foreach (var person in people)
+        {
+            if (birthType is not null &&
+                (!string.IsNullOrWhiteSpace(person.BirthDate) || person.BirthPlace is not null))
+            {
+                db.Events.Add(new GenealogyEvent
+                {
+                    EventTypeId = birthType.Id,
+                    OwnerType = FactRecordType.Person,
+                    OwnerId = person.Id,
+                    Date = Clean(person.BirthDate),
+                    PlaceId = person.BirthPlace?.Id,
+                    IsPrimary = true,
+                    Sentence = birthType.Sentence,
+                    CreatedUtc = now,
+                    ModifiedUtc = now,
+                });
+            }
+
+            if (deathType is not null &&
+                (!string.IsNullOrWhiteSpace(person.DeathDate) || person.DeathPlace is not null))
+            {
+                db.Events.Add(new GenealogyEvent
+                {
+                    EventTypeId = deathType.Id,
+                    OwnerType = FactRecordType.Person,
+                    OwnerId = person.Id,
+                    Date = Clean(person.DeathDate),
+                    PlaceId = person.DeathPlace?.Id,
+                    IsPrimary = true,
+                    Sentence = deathType.Sentence,
+                    CreatedUtc = now,
+                    ModifiedUtc = now,
+                });
+            }
+        }
+
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Sample marriages are stored as family events, the same way user-entered ones are.
+    /// </summary>
+    private static async Task AddMarriageEventsAsync(
+        GenealogyDbContext db,
+        IReadOnlyList<(Family Family, string Date, Place Place)> marriages,
+        DateTime now)
+    {
+        var factTypes = await db.FactTypes.AsNoTracking().ToListAsync();
+        var marriageType = MarriageFactTypes.FindMarriage(factTypes);
+        if (marriageType is null)
+            return;
+
+        foreach (var (family, date, place) in marriages)
+        {
+            db.Events.Add(new GenealogyEvent
+            {
+                EventTypeId = marriageType.Id,
+                OwnerType = FactRecordType.Family,
+                OwnerId = family.Id,
+                Date = Clean(date),
+                PlaceId = place.Id,
+                IsPrimary = true,
+                Sentence = marriageType.Sentence,
+                CreatedUtc = now,
+                ModifiedUtc = now,
+            });
+        }
+
+        await db.SaveChangesAsync();
+    }
+
+    private static string? Clean(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static Person Person(
         string given, string surname, Sex sex,

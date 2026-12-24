@@ -81,6 +81,33 @@ public sealed class RelationshipOption
     public override string ToString() => Label;
 }
 
+public sealed class FactRecordTypeOption
+{
+    public FactRecordTypeOption(FactRecordType value, string label)
+    {
+        Value = value;
+        Label = label;
+    }
+
+    public FactRecordType Value { get; }
+    public string Label { get; }
+    public override string ToString() => Label;
+}
+
+public sealed class FactTypeFilterOption
+{
+    public FactTypeFilterOption(string label, FactRecordType? type)
+    {
+        Label = label;
+        Type = type;
+    }
+
+    public string Label { get; }
+    public FactRecordType? Type { get; }
+    public static FactTypeFilterOption All { get; } = new("All record types", null);
+    public override string ToString() => Label;
+}
+
 public sealed class PersonOption
 {
     public PersonOption(Person? value, string label)
@@ -232,6 +259,19 @@ public static class OptionLists
         new RelationshipOption(ChildRelationship.Unknown, "Unknown"),
     };
 
+    public static IReadOnlyList<FactRecordTypeOption> FactRecordTypes { get; } = new[]
+    {
+        new FactRecordTypeOption(FactRecordType.Person, "Person"),
+        new FactRecordTypeOption(FactRecordType.Family, "Family"),
+    };
+
+    public static IReadOnlyList<FactTypeFilterOption> FactTypeFilters { get; } = new[]
+    {
+        FactTypeFilterOption.All,
+        new FactTypeFilterOption("People", FactRecordType.Person),
+        new FactTypeFilterOption("Families", FactRecordType.Family),
+    };
+
     public static IReadOnlyList<AttachmentKindOption> AttachmentKinds { get; } = new[]
     {
         new AttachmentKindOption("person", "Person"),
@@ -263,6 +303,8 @@ public static class OptionLists
     public static MediaTypeOption MediaTypeFor(MediaType type) => MediaTypes.First(option => option.Value == type);
     public static RelationshipOption RelationshipFor(ChildRelationship relationship) =>
         Relationships.First(option => option.Value == relationship);
+    public static FactRecordTypeOption FactRecordTypeFor(FactRecordType type) =>
+        FactRecordTypes.First(option => option.Value == type);
 
     public static List<PlaceOption> BuildPlaceOptions(IEnumerable<Place> places)
     {

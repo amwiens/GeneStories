@@ -40,23 +40,24 @@ public class FamilyTests
         Assert.Equal(expected, family.ChildrenLabel);
     }
 
+    [Fact]
+    public void MarriageLabel_DefaultsToNotRecorded()
+    {
+        Assert.Equal("Marriage not recorded", new Family().MarriageLabel);
+    }
+
     [Theory]
     [InlineData(null, null, "Marriage not recorded")]
+    [InlineData("  ", "  ", "Marriage not recorded")]
     [InlineData("1902", null, "Married 1902")]
     [InlineData(null, "Manchester", "Married in Manchester")]
     [InlineData("1902", "Manchester", "Married 1902 · Manchester")]
-    public void MarriageLabel_DescribesAvailableDetails(
+    public void FormatMarriageLabel_DescribesAvailableDetails(
         string? marriageDate,
         string? placeName,
         string expected)
     {
-        var family = new Family
-        {
-            MarriageDate = marriageDate,
-            MarriagePlace = placeName is null ? null : new Place { Name = placeName },
-        };
-
-        Assert.Equal(expected, family.MarriageLabel);
+        Assert.Equal(expected, Family.FormatMarriageLabel(marriageDate, placeName));
     }
 
     [Fact]

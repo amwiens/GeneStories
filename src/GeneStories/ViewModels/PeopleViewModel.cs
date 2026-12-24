@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -16,6 +16,7 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
 {
     private readonly IArchiveService _archive;
     private readonly IArchiveRepository _repository;
+    private readonly IGeocodingService _geocoding;
     private readonly IUrlLauncher _urlLauncher;
     private readonly DialogService _dialogs;
     private readonly ToastService _toasts;
@@ -26,10 +27,12 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
     private Dictionary<int, byte[]> _primaryThumbnails = new();
     private Dictionary<int, IReadOnlyList<LinkedMediaItem>> _mediaLinks = new();
     private Dictionary<int, IReadOnlyList<LinkedWebsite>> _websiteLinks = new();
+    private Dictionary<int, IReadOnlyList<EventListItem>> _eventLinks = new();
 
     public PeopleViewModel(
         IArchiveService archive,
         IArchiveRepository repository,
+        IGeocodingService geocoding,
         IUrlLauncher urlLauncher,
         DialogService dialogs,
         ToastService toasts,
@@ -37,6 +40,7 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
     {
         _archive = archive;
         _repository = repository;
+        _geocoding = geocoding;
         _urlLauncher = urlLauncher;
         _dialogs = dialogs;
         _toasts = toasts;
@@ -48,6 +52,8 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
     public ObservableCollection<LinkedMediaItem> PersonMedia { get; } = new();
 
     public ObservableCollection<LinkedWebsiteViewModel> WebsiteLinks { get; } = new();
+
+    public ObservableCollection<EventListItem> PersonEvents { get; } = new();
 
     [ObservableProperty]
     public partial string SearchText { get; set; } = string.Empty;
@@ -83,7 +89,18 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
     [ObservableProperty]
     public partial string WebsiteLinkSummary { get; set; } = "No websites";
 
+    [ObservableProperty]
+    public partial bool HasPersonEvents { get; set; }
+
+    [ObservableProperty]
+    public partial string PersonEventSummary { get; set; } = "No events";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedPersonEvent))]
+    public partial EventListItem? SelectedPersonEvent { get; set; }
+
     public bool HasSelection => SelectedPerson is not null;
+    public bool HasSelectedPersonEvent => SelectedPersonEvent is not null;
 
     public async Task LoadAsync()
     {
@@ -100,6 +117,7 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
             _primaryThumbnails = new Dictionary<int, byte[]>(data.PrimaryThumbnails);
             _mediaLinks = new Dictionary<int, IReadOnlyList<LinkedMediaItem>>(data.MediaLinks);
             _websiteLinks = new Dictionary<int, IReadOnlyList<LinkedWebsite>>(data.WebsiteLinks);
+            _eventLinks = new Dictionary<int, IReadOnlyList<EventListItem>>(data.EventLinks);
 
             foreach (var person in _allPeople)
             {
@@ -115,6 +133,7 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
             else if (SelectedPerson is null && People.Count > 0)
                 SelectedPerson = People[0];
 
+            RefreshPersonEvents();
             RefreshPersonMedia();
             RefreshWebsiteLinks();
         }
@@ -184,8 +203,33 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
 
     partial void OnSelectedPersonChanged(Person? value)
     {
+        RefreshPersonEvents();
         RefreshPersonMedia();
         RefreshWebsiteLinks();
+    }
+
+    private void RefreshPersonEvents()
+    {
+        var selectedId = SelectedPersonEvent?.Id;
+        var events = SelectedPerson is { } person && _eventLinks.TryGetValue(person.Id, out var links)
+            ? links
+            : Array.Empty<EventListItem>();
+
+        PersonEvents.Clear();
+        foreach (var entry in events)
+            PersonEvents.Add(entry);
+
+        SelectedPersonEvent = selectedId is null
+            ? PersonEvents.FirstOrDefault()
+            : PersonEvents.FirstOrDefault(entry => entry.Id == selectedId.Value) ?? PersonEvents.FirstOrDefault();
+
+        HasPersonEvents = PersonEvents.Count > 0;
+        PersonEventSummary = PersonEvents.Count switch
+        {
+            0 => "No events",
+            1 => "1 event",
+            _ => $"{PersonEvents.Count} events",
+        };
     }
 
     private void RefreshPersonMedia()
@@ -241,7 +285,8 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
     [RelayCommand]
     private async Task AddPersonAsync()
     {
-        var editor = new PersonEditorViewModel(null, _places);
+        var factTypes = (await _repository.GetFactTypesPageAsync()).FactTypes;
+        var editor = new PersonEditorViewModel(null, _places, factTypes);
         if (!await _dialogs.ShowPersonEditorAsync(editor))
             return;
         await SaveEditorAsync(editor);
@@ -285,6 +330,12 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
             editor.ApplyTo(person);
             var id = await _repository.SavePersonAsync(person);
 
+            if (editor.IsNew)
+            {
+                foreach (var entry in editor.BuildVitalEvents(id, DateTime.UtcNow))
+                    await _repository.SaveEventAsync(entry);
+            }
+
             SelectedPerson = null; // will be reselected in LoadAsync
             await LoadAsync();
             SelectedPerson = People.FirstOrDefault(p => p.Id == id);
@@ -326,6 +377,172 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
         catch (Exception ex)
         {
             await _dialogs.ShowErrorAsync("Could not delete person", ex.Message);
+        }
+    }
+    [RelayCommand]
+    private async Task AddPersonEventAsync()
+    {
+        if (SelectedPerson is null)
+            return;
+
+        var editor = await CreateEventEditorAsync(null);
+        if (editor is null)
+            return;
+
+        if (!await _dialogs.ShowEventEditorAsync(editor))
+            return;
+
+        await SaveEventEditorAsync(editor, isNew: true);
+    }
+
+    [RelayCommand]
+    private async Task EditPersonEventAsync()
+    {
+        if (SelectedPerson is null || SelectedPersonEvent is null)
+            return;
+
+        var existing = await GetSelectedEventEntityAsync();
+        if (existing is null)
+            return;
+
+        var editor = await CreateEventEditorAsync(existing);
+        if (editor is null)
+            return;
+
+        if (!await _dialogs.ShowEventEditorAsync(editor))
+            return;
+
+        await SaveEventEditorAsync(editor, isNew: false);
+    }
+
+    [RelayCommand]
+    private async Task DeletePersonEventAsync()
+    {
+        if (SelectedPerson is null || SelectedPersonEvent is null)
+            return;
+
+        var selected = SelectedPersonEvent;
+        var confirmed = await _dialogs.ConfirmAsync(
+            "Delete event?",
+            $"{selected.EventTypeName} will be removed from this person. This cannot be undone.",
+            "Delete event",
+            destructive: true);
+
+        if (!confirmed)
+            return;
+
+        try
+        {
+            await _repository.DeleteEventAsync(selected.Id);
+            await LoadAsync();
+            _toasts.Show("Event deleted", selected.EventTypeName, ToastKind.Warning);
+            _events.NotifyChanged();
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync("Could not delete event", ex.Message);
+        }
+    }
+
+    private async Task<EventEditorViewModel?> CreateEventEditorAsync(GenealogyEvent? existing)
+    {
+        if (SelectedPerson is null)
+            return null;
+
+        var factTypesPage = await _repository.GetFactTypesPageAsync();
+        return new EventEditorViewModel(
+            existing,
+            FactRecordType.Person,
+            SelectedPerson.Id,
+            factTypesPage.FactTypes,
+            _places,
+            createPlaceAsync: CreatePlaceForEventAsync,
+            createPlaceDetailAsync: CreatePlaceDetailForEventAsync);
+    }
+
+    private async Task<Place?> CreatePlaceForEventAsync()
+    {
+        try
+        {
+            var created = await _dialogs.CreatePlaceAsync(_repository, _places, ownerPlace: null, geocoding: _geocoding);
+            if (created is null)
+                return null;
+
+            UpsertLocalPlace(created);
+            _toasts.Success("Place added", created.Name);
+            _events.NotifyChanged();
+            return created;
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync("Could not save place", ex.Message);
+            return null;
+        }
+    }
+
+    private async Task<Place?> CreatePlaceDetailForEventAsync(Place ownerPlace)
+    {
+        try
+        {
+            var created = await _dialogs.CreatePlaceAsync(_repository, _places, ownerPlace: ownerPlace, geocoding: _geocoding);
+            if (created is null)
+                return null;
+
+            UpsertLocalPlace(created);
+            _toasts.Success("Place detail added", created.Name);
+            _events.NotifyChanged();
+            return created;
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync("Could not save place detail", ex.Message);
+            return null;
+        }
+    }
+
+    private void UpsertLocalPlace(Place place)
+    {
+        var index = _places.FindIndex(existing => existing.Id == place.Id);
+        if (index >= 0)
+            _places[index] = place;
+        else
+            _places.Add(place);
+    }
+
+    private async Task<GenealogyEvent?> GetSelectedEventEntityAsync()
+    {
+        if (SelectedPerson is null || SelectedPersonEvent is null)
+            return null;
+
+        var events = await _repository.GetEventsAsync(FactRecordType.Person, SelectedPerson.Id);
+        return events.FirstOrDefault(entry => entry.Id == SelectedPersonEvent.Id);
+    }
+
+    private async Task SaveEventEditorAsync(EventEditorViewModel editor, bool isNew)
+    {
+        if (!editor.CanSave)
+        {
+            _toasts.Error("Event type required", editor.ValidationMessage);
+            return;
+        }
+
+        try
+        {
+            var entry = editor.Id is null
+                ? new GenealogyEvent { CreatedUtc = editor.CreatedUtc }
+                : new GenealogyEvent { Id = editor.Id.Value, CreatedUtc = editor.CreatedUtc };
+
+            editor.ApplyTo(entry);
+            var id = await _repository.SaveEventAsync(entry);
+
+            await LoadAsync();
+            SelectedPersonEvent = PersonEvents.FirstOrDefault(candidate => candidate.Id == id) ?? PersonEvents.FirstOrDefault();
+            _toasts.Success(isNew ? "Event added" : "Event saved", editor.SelectedFactType.Name);
+            _events.NotifyChanged();
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync("Could not save event", ex.Message);
         }
     }
 }

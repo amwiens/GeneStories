@@ -32,8 +32,8 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         var recentPeople = await db.People.AsNoTracking()
             .OrderByDescending(person => person.UpdatedUtc)
             .Take(5)
-            .Include(person => person.BirthPlace)
             .ToListAsync(cancellationToken);
+        await ApplyVitalEventsToPeopleAsync(db, recentPeople, cancellationToken);
 
         var recentPlaces = await db.Places.AsNoTracking()
             .OrderByDescending(place => place.UpdatedUtc)
@@ -53,9 +53,7 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             await db.FamilyChildren.CountAsync(cancellationToken),
             await db.MediaItems.CountAsync(item => item.Type == MediaType.Image, cancellationToken));
 
-        var datedPeople = await db.People.CountAsync(
-            person => person.BirthDate != null || person.DeathDate != null,
-            cancellationToken);
+        var datedPeople = await CountDatedPeopleAsync(db, cancellationToken);
 
         var peopleIds = await db.People.AsNoTracking()
             .Select(person => person.Id)
@@ -95,17 +93,17 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             .ToListAsync(cancellationToken);
 
         var people = await db.People.AsNoTracking()
-            .Include(person => person.BirthPlace)
-            .Include(person => person.DeathPlace)
             .OrderBy(person => person.Surname)
             .ThenBy(person => person.GivenName)
             .ToListAsync(cancellationToken);
+        await ApplyVitalEventsToPeopleAsync(db, people, cancellationToken);
 
         var thumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Person, cancellationToken);
         var mediaLinks = await GetMediaLinksAsync(db, MediaLinkType.Person, cancellationToken);
         var websiteLinks = await GetWebsiteLinksAsync(db, MediaLinkType.Person, cancellationToken);
+        var eventLinks = await GetEventLinksAsync(db, FactRecordType.Person, cancellationToken);
 
-        return new PeoplePageData(people, places, thumbnails, mediaLinks, websiteLinks);
+        return new PeoplePageData(people, places, thumbnails, mediaLinks, websiteLinks, eventLinks);
     }
 
     public async Task<FamiliesPageData> GetFamiliesPageAsync(CancellationToken cancellationToken = default)
@@ -124,7 +122,6 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         var families = await db.Families.AsNoTracking()
             .Include(family => family.Partner1)
             .Include(family => family.Partner2)
-            .Include(family => family.MarriagePlace)
             .Include(family => family.Children)
                 .ThenInclude(child => child.Child)
             .OrderBy(family => family.Id)
@@ -138,10 +135,19 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
                 .ToList();
         }
 
+        var displayedPeople = people
+            .Concat(families.SelectMany(family => new[] { family.Partner1, family.Partner2 }.OfType<Person>()))
+            .Concat(families.SelectMany(family => family.Children.Select(child => child.Child).OfType<Person>()))
+            .Distinct()
+            .ToList();
+        await ApplyVitalEventsToPeopleAsync(db, displayedPeople, cancellationToken);
+
         var familyThumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Family, cancellationToken);
         var personThumbnails = await GetPrimaryThumbnailsAsync(db, MediaLinkType.Person, cancellationToken);
         var mediaLinks = await GetMediaLinksAsync(db, MediaLinkType.Family, cancellationToken);
         var websiteLinks = await GetWebsiteLinksAsync(db, MediaLinkType.Family, cancellationToken);
+        var eventLinks = await GetEventLinksAsync(db, FactRecordType.Family, cancellationToken);
+        await ApplyMarriageEventsToFamiliesAsync(db, families, eventLinks, cancellationToken);
 
         return new FamiliesPageData(
             families,
@@ -150,7 +156,8 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             familyThumbnails,
             personThumbnails,
             mediaLinks,
-            websiteLinks);
+            websiteLinks,
+            eventLinks);
     }
 
     public async Task<PlacesPageData> GetPlacesPageAsync(CancellationToken cancellationToken = default)
@@ -178,6 +185,7 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             .OrderBy(person => person.Surname)
             .ThenBy(person => person.GivenName)
             .ToListAsync(cancellationToken);
+        await ApplyVitalEventsToPeopleAsync(db, people, cancellationToken);
 
         var families = await db.Families.AsNoTracking()
             .Include(family => family.Partner1)
@@ -261,6 +269,152 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         return new LibraryData(people, families, places, media, websites, mediaWebsiteLinks);
     }
 
+    public async Task<FactTypesPageData> GetFactTypesPageAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+
+        var factTypes = await db.FactTypes.AsNoTracking()
+            .OrderBy(factType => factType.RecordType)
+            .ThenBy(factType => factType.Name)
+            .ToListAsync(cancellationToken);
+
+        return new FactTypesPageData(factTypes);
+    }
+
+    public async Task<int> SaveFactTypeAsync(FactType factType, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+
+        FactType target;
+        if (factType.Id == 0)
+        {
+            target = new FactType
+            {
+                CreatedUtc = factType.CreatedUtc,
+                // User-created fact types are never built-in.
+                IsBuiltIn = false,
+            };
+            db.FactTypes.Add(target);
+        }
+        else
+        {
+            // Load the tracked entity so IsBuiltIn remains unchanged; the editor never supplies it.
+            target = await db.FactTypes.FirstAsync(existing => existing.Id == factType.Id, cancellationToken);
+        }
+
+        CopyFactType(factType, target);
+        await db.SaveChangesAsync(cancellationToken);
+        return target.Id;
+    }
+
+    public async Task DeleteFactTypeAsync(int factTypeId, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+        var factType = await db.FactTypes.FirstOrDefaultAsync(existing => existing.Id == factTypeId, cancellationToken);
+        if (factType is null)
+            return;
+
+        if (factType.IsBuiltIn)
+            throw new InvalidOperationException("Built-in fact types cannot be deleted.");
+
+        db.FactTypes.Remove(factType);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<bool> FactTypeNameExistsAsync(
+        FactRecordType recordType,
+        string name,
+        int? exceptId = null,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+        return await db.FactTypes.AsNoTracking().AnyAsync(factType =>
+            factType.RecordType == recordType &&
+            factType.Name == name &&
+            (!exceptId.HasValue || factType.Id != exceptId.Value), cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<GenealogyEvent>> GetEventsAsync(
+        FactRecordType ownerType,
+        int ownerId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+        return await db.Events.AsNoTracking()
+            .Where(entry => entry.OwnerType == ownerType && entry.OwnerId == ownerId)
+            .OrderBy(entry => entry.IsPrimary ? 0 : 1)
+            .ThenBy(entry => entry.Date)
+            .ThenBy(entry => entry.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<int> SaveEventAsync(
+        GenealogyEvent genealogyEvent,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+
+        var factType = await db.FactTypes.AsNoTracking()
+            .FirstOrDefaultAsync(candidate => candidate.Id == genealogyEvent.EventTypeId, cancellationToken)
+            ?? throw new InvalidOperationException("The selected event type does not exist.");
+
+        if (factType.RecordType != genealogyEvent.OwnerType)
+            throw new InvalidOperationException("The event type does not apply to this owner type.");
+
+        // The event stores the fact type's sentence template at save time.
+        genealogyEvent.Sentence = factType.Sentence;
+
+        var ownerExists = genealogyEvent.OwnerType switch
+        {
+            FactRecordType.Person => await db.People.AnyAsync(
+                person => person.Id == genealogyEvent.OwnerId, cancellationToken),
+            FactRecordType.Family => await db.Families.AnyAsync(
+                family => family.Id == genealogyEvent.OwnerId, cancellationToken),
+            _ => false,
+        };
+        if (!ownerExists)
+            throw new InvalidOperationException("The event owner does not exist.");
+
+        if (genealogyEvent.PlaceDetailId is { } detailId)
+        {
+            if (genealogyEvent.PlaceId is null)
+                throw new InvalidOperationException("A place detail requires a place.");
+
+            var detailBelongsToPlace = await db.Places.AsNoTracking().AnyAsync(
+                place => place.Id == detailId && place.OwnerPlaceId == genealogyEvent.PlaceId,
+                cancellationToken);
+            if (!detailBelongsToPlace)
+                throw new InvalidOperationException("The place detail does not belong to the selected place.");
+        }
+
+        GenealogyEvent target;
+        if (genealogyEvent.Id == 0)
+        {
+            target = new GenealogyEvent { CreatedUtc = genealogyEvent.CreatedUtc };
+            db.Events.Add(target);
+        }
+        else
+        {
+            target = await db.Events.FirstAsync(
+                existing => existing.Id == genealogyEvent.Id, cancellationToken);
+        }
+
+        CopyEvent(genealogyEvent, target);
+        await db.SaveChangesAsync(cancellationToken);
+        return target.Id;
+    }
+
+    public async Task DeleteEventAsync(int eventId, CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+        var entry = await db.Events.FirstOrDefaultAsync(existing => existing.Id == eventId, cancellationToken);
+        if (entry is null)
+            return;
+
+        db.Events.Remove(entry);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     private static async Task<IReadOnlyDictionary<int, byte[]>> GetPrimaryThumbnailsAsync(
         GenealogyDbContext db,
         MediaLinkType linkType,
@@ -333,6 +487,59 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
                     .ToList());
     }
 
+    private static async Task<IReadOnlyDictionary<int, IReadOnlyList<EventListItem>>> GetEventLinksAsync(
+        GenealogyDbContext db,
+        FactRecordType ownerType,
+        CancellationToken cancellationToken)
+    {
+        var events = await db.Events.AsNoTracking()
+            .Include(entry => entry.EventType)
+            .Include(entry => entry.Place)
+            .Include(entry => entry.PlaceDetail)
+            .Where(entry => entry.OwnerType == ownerType)
+            .ToListAsync(cancellationToken);
+
+        return events
+            .OrderBy(entry => entry.IsPrimary ? 0 : 1)
+            .ThenBy(entry => entry.Date)
+            .ThenBy(entry => entry.EventType?.Name)
+            .ThenBy(entry => entry.Id)
+            .GroupBy(entry => entry.OwnerId)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<EventListItem>)group
+                    .Select(entry => new EventListItem(
+                        entry.Id,
+                        entry.EventTypeId,
+                        entry.EventType?.Name ?? "Event",
+                        entry.Date?.Trim() ?? string.Empty,
+                        entry.PlaceId,
+                        entry.PlaceDetailId,
+                        BuildEventPlaceLabel(entry.Place, entry.PlaceDetail),
+                        entry.Description?.Trim() ?? string.Empty,
+                        entry.Sentence?.Trim() ?? string.Empty,
+                        entry.IsPrimary,
+                        entry.IsPrivate))
+                    .ToList());
+    }
+
+    /// <summary>
+    /// Combines the main place and optional place detail into a single display label.
+    /// </summary>
+    private static string BuildEventPlaceLabel(Place? place, Place? placeDetail)
+    {
+        var detailName = placeDetail?.Name?.Trim();
+        var placeName = place?.Name?.Trim();
+
+        if (!string.IsNullOrWhiteSpace(detailName) && !string.IsNullOrWhiteSpace(placeName))
+            return $"{detailName}, {placeName}";
+        if (!string.IsNullOrWhiteSpace(detailName))
+            return detailName;
+        if (!string.IsNullOrWhiteSpace(placeName))
+            return placeName;
+        return string.Empty;
+    }
+
     public async Task<int> SavePersonAsync(Person person, CancellationToken cancellationToken = default)
     {
         await using var db = CreateContext();
@@ -359,6 +566,12 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         var person = await db.People.FirstOrDefaultAsync(existing => existing.Id == personId, cancellationToken);
         if (person is null)
             return;
+
+        var events = await db.Events
+            .Where(entry => entry.OwnerType == FactRecordType.Person && entry.OwnerId == personId)
+            .ToListAsync(cancellationToken);
+        if (events.Count > 0)
+            db.Events.RemoveRange(events);
 
         db.People.Remove(person);
         await db.SaveChangesAsync(cancellationToken);
@@ -420,6 +633,12 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         var family = await db.Families.FirstOrDefaultAsync(existing => existing.Id == familyId, cancellationToken);
         if (family is null)
             return;
+
+        var events = await db.Events
+            .Where(entry => entry.OwnerType == FactRecordType.Family && entry.OwnerId == familyId)
+            .ToListAsync(cancellationToken);
+        if (events.Count > 0)
+            db.Events.RemoveRange(events);
 
         db.Families.Remove(family);
         await db.SaveChangesAsync(cancellationToken);
@@ -731,25 +950,140 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         }
     }
 
+    private static async Task<(int? BirthId, int? DeathId)> GetVitalFactTypeIdsAsync(
+        GenealogyDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var factTypes = await db.FactTypes.AsNoTracking().ToListAsync(cancellationToken);
+        return (
+            VitalFactTypes.FindBirth(factTypes)?.Id,
+            VitalFactTypes.FindDeath(factTypes)?.Id);
+    }
+
+    /// <summary>
+    /// Birth and death values live in the events table. Copy them onto the
+    /// display-only person properties so lifespan and place displays keep working.
+    /// </summary>
+    private static async Task ApplyVitalEventsToPeopleAsync(
+        GenealogyDbContext db,
+        IReadOnlyList<Person> people,
+        CancellationToken cancellationToken)
+    {
+        if (people.Count == 0)
+            return;
+
+        var (birthId, deathId) = await GetVitalFactTypeIdsAsync(db, cancellationToken);
+        var vitalTypeIds = new[] { birthId, deathId }
+            .Where(id => id.HasValue)
+            .Select(id => id.GetValueOrDefault())
+            .ToList();
+        if (vitalTypeIds.Count == 0)
+            return;
+
+        var personIds = people.Select(person => person.Id).ToList();
+        var events = await db.Events.AsNoTracking()
+            .Include(entry => entry.Place)
+            .Where(entry =>
+                entry.OwnerType == FactRecordType.Person &&
+                personIds.Contains(entry.OwnerId) &&
+                vitalTypeIds.Contains(entry.EventTypeId))
+            .OrderBy(entry => entry.Id)
+            .ToListAsync(cancellationToken);
+        if (events.Count == 0)
+            return;
+
+        foreach (var person in people)
+        {
+            var birthEvent = birthId is { } b
+                ? events.LastOrDefault(entry => entry.OwnerId == person.Id && entry.EventTypeId == b)
+                : null;
+            if (birthEvent is not null)
+            {
+                person.BirthDate = NullIfBlank(birthEvent.Date);
+                person.BirthPlaceId = birthEvent.PlaceId;
+                person.BirthPlace = birthEvent.Place;
+            }
+
+            var deathEvent = deathId is { } d
+                ? events.LastOrDefault(entry => entry.OwnerId == person.Id && entry.EventTypeId == d)
+                : null;
+            if (deathEvent is not null)
+            {
+                person.DeathDate = NullIfBlank(deathEvent.Date);
+                person.DeathPlaceId = deathEvent.PlaceId;
+                person.DeathPlace = deathEvent.Place;
+            }
+        }
+    }
+
+    private static async Task<int> CountDatedPeopleAsync(
+        GenealogyDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var personIds = new List<int>();
+        var (birthId, deathId) = await GetVitalFactTypeIdsAsync(db, cancellationToken);
+        var vitalTypeIds = new[] { birthId, deathId }
+            .Where(id => id.HasValue)
+            .Select(id => id.GetValueOrDefault())
+            .ToList();
+        if (vitalTypeIds.Count > 0)
+        {
+            var eventOwnerIds = await db.Events.AsNoTracking()
+                .Where(entry =>
+                    entry.OwnerType == FactRecordType.Person &&
+                    vitalTypeIds.Contains(entry.EventTypeId))
+                .Select(entry => entry.OwnerId)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+            personIds.AddRange(eventOwnerIds);
+        }
+
+        return personIds.Distinct().Count();
+    }
+
+    private static string? NullIfBlank(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
     private static void CopyPerson(Person source, Person target)
     {
         target.GivenName = source.GivenName;
         target.Surname = source.Surname;
         target.Nickname = source.Nickname;
         target.Sex = source.Sex;
-        target.BirthDate = source.BirthDate;
-        target.BirthPlaceId = source.BirthPlaceId;
-        target.DeathDate = source.DeathDate;
-        target.DeathPlaceId = source.DeathPlaceId;
         target.UpdatedUtc = source.UpdatedUtc;
+    }
+
+    /// <summary>
+    /// Marriage details live in the events table. Copy them onto the display-only
+    /// family property so the family header keeps working.
+    /// </summary>
+    private static async Task ApplyMarriageEventsToFamiliesAsync(
+        GenealogyDbContext db,
+        IReadOnlyList<Family> families,
+        IReadOnlyDictionary<int, IReadOnlyList<EventListItem>> eventLinks,
+        CancellationToken cancellationToken)
+    {
+        if (families.Count == 0)
+            return;
+
+        var factTypes = await db.FactTypes.AsNoTracking().ToListAsync(cancellationToken);
+        var marriageType = MarriageFactTypes.FindMarriage(factTypes);
+        if (marriageType is null)
+            return;
+
+        foreach (var family in families)
+        {
+            var marriageEvent = eventLinks.TryGetValue(family.Id, out var links)
+                ? links.LastOrDefault(entry => entry.EventTypeId == marriageType.Id)
+                : null;
+            family.MarriageLabel = Family.FormatMarriageLabel(marriageEvent?.DateLabel, marriageEvent?.PlaceLabel);
+        }
     }
 
     private static void CopyFamily(Family source, Family target)
     {
         target.Partner1Id = source.Partner1Id;
         target.Partner2Id = source.Partner2Id;
-        target.MarriageDate = source.MarriageDate;
-        target.MarriagePlaceId = source.MarriagePlaceId;
         target.Notes = source.Notes;
         target.UpdatedUtc = source.UpdatedUtc;
     }
@@ -764,5 +1098,34 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
         target.Address = source.Address;
         target.Notes = source.Notes;
         target.UpdatedUtc = source.UpdatedUtc;
+    }
+
+    private static void CopyFactType(FactType source, FactType target)
+    {
+        target.RecordType = source.RecordType;
+        target.Name = source.Name;
+        target.Abbreviation = source.Abbreviation;
+        target.GedcomTag = source.GedcomTag;
+        target.UsesValue = source.UsesValue;
+        target.UsesDate = source.UsesDate;
+        target.UsesPlace = source.UsesPlace;
+        target.Sentence = source.Sentence;
+        // The built-in flag is only assigned when the row is created.
+        target.UpdatedUtc = source.UpdatedUtc;
+    }
+
+    private static void CopyEvent(GenealogyEvent source, GenealogyEvent target)
+    {
+        target.EventTypeId = source.EventTypeId;
+        target.OwnerType = source.OwnerType;
+        target.OwnerId = source.OwnerId;
+        target.PlaceId = source.PlaceId;
+        target.PlaceDetailId = source.PlaceDetailId;
+        target.Date = source.Date;
+        target.IsPrimary = source.IsPrimary;
+        target.IsPrivate = source.IsPrivate;
+        target.Description = source.Description;
+        target.Sentence = source.Sentence;
+        target.ModifiedUtc = source.ModifiedUtc;
     }
 }

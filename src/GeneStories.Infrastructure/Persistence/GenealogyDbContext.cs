@@ -19,6 +19,8 @@ public class GenealogyDbContext : DbContext
     public DbSet<MediaTag> MediaTags => Set<MediaTag>();
     public DbSet<Website> Websites => Set<Website>();
     public DbSet<WebsiteAttachment> WebsiteAttachments => Set<WebsiteAttachment>();
+    public DbSet<FactType> FactTypes => Set<FactType>();
+    public DbSet<GenealogyEvent> Events => Set<GenealogyEvent>();
     public DbSet<ArchiveInfo> ArchiveInfo => Set<ArchiveInfo>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -28,26 +30,12 @@ public class GenealogyDbContext : DbContext
             entity.Property(p => p.GivenName).HasMaxLength(120);
             entity.Property(p => p.Surname).HasMaxLength(160);
             entity.Property(p => p.Nickname).HasMaxLength(120);
-            entity.Property(p => p.BirthDate).HasMaxLength(80);
-            entity.Property(p => p.DeathDate).HasMaxLength(80);
             entity.HasIndex(p => p.Surname);
             entity.HasIndex(p => p.GivenName);
-
-            entity.HasOne(p => p.BirthPlace)
-                .WithMany()
-                .HasForeignKey(p => p.BirthPlaceId)
-                .OnDelete(DeleteBehavior.SetNull);
-
-            entity.HasOne(p => p.DeathPlace)
-                .WithMany()
-                .HasForeignKey(p => p.DeathPlaceId)
-                .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<Family>(entity =>
         {
-            entity.Property(f => f.MarriageDate).HasMaxLength(80);
-
             entity.HasOne(f => f.Partner1)
                 .WithMany(p => p.FamiliesAsPartner1)
                 .HasForeignKey(f => f.Partner1Id)
@@ -56,11 +44,6 @@ public class GenealogyDbContext : DbContext
             entity.HasOne(f => f.Partner2)
                 .WithMany(p => p.FamiliesAsPartner2)
                 .HasForeignKey(f => f.Partner2Id)
-                .OnDelete(DeleteBehavior.SetNull);
-
-            entity.HasOne(f => f.MarriagePlace)
-                .WithMany()
-                .HasForeignKey(f => f.MarriagePlaceId)
                 .OnDelete(DeleteBehavior.SetNull);
         });
 
@@ -137,6 +120,43 @@ public class GenealogyDbContext : DbContext
         {
             entity.Property(t => t.Name).HasMaxLength(80);
             entity.HasIndex(t => new { t.MediaItemId, t.Name }).IsUnique();
+        });
+
+        modelBuilder.Entity<FactType>(entity =>
+        {
+            entity.Property(f => f.Name).HasMaxLength(120);
+            entity.Property(f => f.Abbreviation).HasMaxLength(20);
+            entity.Property(f => f.GedcomTag).HasMaxLength(20);
+            entity.Property(f => f.Sentence).HasMaxLength(500);
+            entity.Property(f => f.IsBuiltIn).HasDefaultValue(false);
+            entity.HasIndex(f => new { f.RecordType, f.Name });
+        });
+
+        modelBuilder.Entity<GenealogyEvent>(entity =>
+        {
+            entity.Property(e => e.Date).HasMaxLength(200);
+            entity.Property(e => e.Description).HasMaxLength(2000);
+            entity.Property(e => e.Sentence).HasMaxLength(2000);
+
+            entity.HasOne(e => e.EventType)
+                .WithMany(factType => factType.Events)
+                .HasForeignKey(e => e.EventTypeId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Place)
+                .WithMany()
+                .HasForeignKey(e => e.PlaceId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.PlaceDetail)
+                .WithMany()
+                .HasForeignKey(e => e.PlaceDetailId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasIndex(e => e.EventTypeId);
+            entity.HasIndex(e => new { e.OwnerType, e.OwnerId });
+            entity.HasIndex(e => e.PlaceId);
+            entity.HasIndex(e => e.PlaceDetailId);
         });
 
         modelBuilder.Entity<ArchiveInfo>(entity =>

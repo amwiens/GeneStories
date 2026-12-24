@@ -35,14 +35,14 @@
             <ScrollViewer Grid.Row="1">
                 <StackPanel Margin="28,24,28,22" Spacing="22">
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="15">
-                        <Border Classes="avatar large" Width="58" Height="58" CornerRadius="20" Background="{DynamicResource GsSageSoftBrush}">
-                            <TextBlock Text="{Binding Initials}" FontFamily="{DynamicResource GsDisplayFont}" FontSize="18"
-                                       FontWeight="SemiBold" Foreground="{DynamicResource GsSageBrush}"
+                        <Border Classes="avatar large" Width="58" Height="58" CornerRadius="20">
+                            <TextBlock Text="{Binding Initials}" FontFamily="{DynamicResource GsDisplayFont}" FontSize="20"
+                                       FontWeight="SemiBold" Foreground="{DynamicResource GsAccentBrush}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
                             <TextBlock Classes="h2" Text="{Binding PreviewName}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Classes="caption" Text="{Binding MarriagePreview}" />
+                            <TextBlock Classes="caption" Text="{Binding ChildrenSummary}" />
                         </StackPanel>
                     </Grid>
 
@@ -58,20 +58,6 @@
                             <StackPanel Grid.Column="1" Spacing="6">
                                 <TextBlock Classes="field-label" Text="Second partner" />
                                 <ComboBox ItemsSource="{Binding PersonOptions}" SelectedItem="{Binding SelectedPartner2, Mode=TwoWay}" />
-                            </StackPanel>
-                        </Grid>
-                    </StackPanel>
-
-                    <StackPanel Spacing="12">
-                        <TextBlock Classes="section-label" Text="MARRIAGE" />
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                            <StackPanel Spacing="6">
-                                <TextBlock Classes="field-label" Text="Marriage date" />
-                                <TextBox PlaceholderText="e.g. 4 Oct 1902" Text="{Binding MarriageDate, Mode=TwoWay}" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Spacing="6">
-                                <TextBlock Classes="field-label" Text="Marriage place" />
-                                <ComboBox ItemsSource="{Binding PlaceOptions}" SelectedItem="{Binding SelectedMarriagePlace, Mode=TwoWay}" />
                             </StackPanel>
                         </Grid>
                     </StackPanel>

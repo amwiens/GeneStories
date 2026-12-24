@@ -26,6 +26,7 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
     private Dictionary<int, byte[]> _primaryThumbnails = new();
     private Dictionary<int, IReadOnlyList<LinkedMediaItem>> _mediaLinks = new();
     private Dictionary<int, IReadOnlyList<LinkedWebsite>> _websiteLinks = new();
+    private Dictionary<int, IReadOnlyList<EventListItem>> _eventLinks = new();
     private List<Person> _people = new();
     private List<Place> _places = new();
 
@@ -52,6 +53,8 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
     public ObservableCollection<LinkedMediaItem> FamilyMedia { get; } = new();
 
     public ObservableCollection<LinkedWebsiteViewModel> WebsiteLinks { get; } = new();
+
+    public ObservableCollection<EventListItem> FamilyEvents { get; } = new();
 
     [ObservableProperty]
     public partial string SearchText { get; set; } = string.Empty;
@@ -88,8 +91,19 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
     [ObservableProperty]
     public partial string WebsiteLinkSummary { get; set; } = "No websites";
 
+    [ObservableProperty]
+    public partial bool HasFamilyEvents { get; set; }
+
+    [ObservableProperty]
+    public partial string FamilyEventSummary { get; set; } = "No events";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedFamilyEvent))]
+    public partial EventListItem? SelectedFamilyEvent { get; set; }
+
     public bool HasSelection => SelectedFamily is not null;
     public bool CanEditChildrenOrder => SelectedFamily?.Children.Count > 1;
+    public bool HasSelectedFamilyEvent => SelectedFamilyEvent is not null;
 
     public async Task LoadAsync()
     {
@@ -107,6 +121,7 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
             _primaryThumbnails = new Dictionary<int, byte[]>(data.FamilyThumbnails);
             _mediaLinks = new Dictionary<int, IReadOnlyList<LinkedMediaItem>>(data.MediaLinks);
             _websiteLinks = new Dictionary<int, IReadOnlyList<LinkedWebsite>>(data.WebsiteLinks);
+            _eventLinks = new Dictionary<int, IReadOnlyList<EventListItem>>(data.EventLinks);
             var partnerThumbnails = data.PersonThumbnails;
 
             foreach (var family in _allFamilies)
@@ -150,6 +165,7 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
             else if (SelectedFamily is null && Families.Count > 0)
                 SelectedFamily = Families[0];
 
+            RefreshFamilyEvents();
             RefreshFamilyMedia();
             RefreshWebsiteLinks();
         }
@@ -168,9 +184,11 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
             ? _allFamilies
             : _allFamilies.Where(family =>
                 family.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                (family.MarriagePlace?.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
                 (family.Notes?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                family.Children.Any(child => child.ChildName.Contains(query, StringComparison.OrdinalIgnoreCase)))
+                family.Children.Any(child => child.ChildName.Contains(query, StringComparison.OrdinalIgnoreCase)) ||
+                (_eventLinks.TryGetValue(family.Id, out var links) && links.Any(link =>
+                    link.PlaceLabel.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    link.DateLabel.Contains(query, StringComparison.OrdinalIgnoreCase))))
                 .ToList();
 
         var selectedId = SelectedFamily?.Id;
@@ -201,8 +219,33 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
     partial void OnSelectedFamilyChanged(Family? value)
     {
         OnPropertyChanged(nameof(CanEditChildrenOrder));
+        RefreshFamilyEvents();
         RefreshFamilyMedia();
         RefreshWebsiteLinks();
+    }
+
+    private void RefreshFamilyEvents()
+    {
+        var selectedId = SelectedFamilyEvent?.Id;
+        var events = SelectedFamily is { } family && _eventLinks.TryGetValue(family.Id, out var links)
+            ? links
+            : Array.Empty<EventListItem>();
+
+        FamilyEvents.Clear();
+        foreach (var entry in events)
+            FamilyEvents.Add(entry);
+
+        SelectedFamilyEvent = selectedId is null
+            ? FamilyEvents.FirstOrDefault()
+            : FamilyEvents.FirstOrDefault(entry => entry.Id == selectedId.Value) ?? FamilyEvents.FirstOrDefault();
+
+        HasFamilyEvents = FamilyEvents.Count > 0;
+        FamilyEventSummary = FamilyEvents.Count switch
+        {
+            0 => "No events",
+            1 => "1 event",
+            _ => $"{FamilyEvents.Count} events",
+        };
     }
 
     private void RefreshFamilyMedia()
@@ -267,7 +310,7 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
     [RelayCommand]
     private async Task AddFamilyAsync()
     {
-        var editor = new FamilyEditorViewModel(null, _people, _places);
+        var editor = new FamilyEditorViewModel(null, _people);
         if (!await _dialogs.ShowFamilyEditorAsync(editor))
             return;
         await SaveEditorAsync(editor);
@@ -280,7 +323,7 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
             return;
 
         var family = _allFamilies.FirstOrDefault(f => f.Id == SelectedFamily.Id) ?? SelectedFamily;
-        var editor = new FamilyEditorViewModel(family, _people, _places);
+        var editor = new FamilyEditorViewModel(family, _people);
         if (!await _dialogs.ShowFamilyEditorAsync(editor))
             return;
         await SaveEditorAsync(editor);
@@ -386,6 +429,173 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
         catch (Exception ex)
         {
             await _dialogs.ShowErrorAsync("Could not delete family", ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    private async Task AddFamilyEventAsync()
+    {
+        if (SelectedFamily is null)
+            return;
+
+        var editor = await CreateEventEditorAsync(null);
+        if (editor is null)
+            return;
+
+        if (!await _dialogs.ShowEventEditorAsync(editor))
+            return;
+
+        await SaveEventEditorAsync(editor, isNew: true);
+    }
+
+    [RelayCommand]
+    private async Task EditFamilyEventAsync()
+    {
+        if (SelectedFamily is null || SelectedFamilyEvent is null)
+            return;
+
+        var existing = await GetSelectedEventEntityAsync();
+        if (existing is null)
+            return;
+
+        var editor = await CreateEventEditorAsync(existing);
+        if (editor is null)
+            return;
+
+        if (!await _dialogs.ShowEventEditorAsync(editor))
+            return;
+
+        await SaveEventEditorAsync(editor, isNew: false);
+    }
+
+    [RelayCommand]
+    private async Task DeleteFamilyEventAsync()
+    {
+        if (SelectedFamily is null || SelectedFamilyEvent is null)
+            return;
+
+        var selected = SelectedFamilyEvent;
+        var confirmed = await _dialogs.ConfirmAsync(
+            "Delete event?",
+            $"{selected.EventTypeName} will be removed from this family. This cannot be undone.",
+            "Delete event",
+            destructive: true);
+
+        if (!confirmed)
+            return;
+
+        try
+        {
+            await _repository.DeleteEventAsync(selected.Id);
+            await LoadAsync();
+            _toasts.Show("Event deleted", selected.EventTypeName, ToastKind.Warning);
+            _events.NotifyChanged();
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync("Could not delete event", ex.Message);
+        }
+    }
+
+    private async Task<EventEditorViewModel?> CreateEventEditorAsync(GenealogyEvent? existing)
+    {
+        if (SelectedFamily is null)
+            return null;
+
+        var factTypesPage = await _repository.GetFactTypesPageAsync();
+        return new EventEditorViewModel(
+            existing,
+            FactRecordType.Family,
+            SelectedFamily.Id,
+            factTypesPage.FactTypes,
+            _places,
+            createPlaceAsync: CreatePlaceForEventAsync,
+            createPlaceDetailAsync: CreatePlaceDetailForEventAsync);
+    }
+
+    private async Task<Place?> CreatePlaceForEventAsync()
+    {
+        try
+        {
+            var created = await _dialogs.CreatePlaceAsync(_repository, _places, ownerPlace: null);
+            if (created is null)
+                return null;
+
+            UpsertLocalPlace(created);
+            _toasts.Success("Place added", created.Name);
+            _events.NotifyChanged();
+            return created;
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync("Could not save place", ex.Message);
+            return null;
+        }
+    }
+
+    private async Task<Place?> CreatePlaceDetailForEventAsync(Place ownerPlace)
+    {
+        try
+        {
+            var created = await _dialogs.CreatePlaceAsync(_repository, _places, ownerPlace: ownerPlace);
+            if (created is null)
+                return null;
+
+            UpsertLocalPlace(created);
+            _toasts.Success("Place detail added", created.Name);
+            _events.NotifyChanged();
+            return created;
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync("Could not save place detail", ex.Message);
+            return null;
+        }
+    }
+
+    private void UpsertLocalPlace(Place place)
+    {
+        var index = _places.FindIndex(existing => existing.Id == place.Id);
+        if (index >= 0)
+            _places[index] = place;
+        else
+            _places.Add(place);
+    }
+
+    private async Task<GenealogyEvent?> GetSelectedEventEntityAsync()
+    {
+        if (SelectedFamily is null || SelectedFamilyEvent is null)
+            return null;
+
+        var events = await _repository.GetEventsAsync(FactRecordType.Family, SelectedFamily.Id);
+        return events.FirstOrDefault(entry => entry.Id == SelectedFamilyEvent.Id);
+    }
+
+    private async Task SaveEventEditorAsync(EventEditorViewModel editor, bool isNew)
+    {
+        if (!editor.CanSave)
+        {
+            _toasts.Error("Event type required", editor.ValidationMessage);
+            return;
+        }
+
+        try
+        {
+            var entry = editor.Id is null
+                ? new GenealogyEvent { CreatedUtc = editor.CreatedUtc }
+                : new GenealogyEvent { Id = editor.Id.Value, CreatedUtc = editor.CreatedUtc };
+
+            editor.ApplyTo(entry);
+            var id = await _repository.SaveEventAsync(entry);
+
+            await LoadAsync();
+            SelectedFamilyEvent = FamilyEvents.FirstOrDefault(candidate => candidate.Id == id) ?? FamilyEvents.FirstOrDefault();
+            _toasts.Success(isNew ? "Event added" : "Event saved", editor.SelectedFactType.Name);
+            _events.NotifyChanged();
+        }
+        catch (Exception ex)
+        {
+            await _dialogs.ShowErrorAsync("Could not save event", ex.Message);
         }
     }
 }

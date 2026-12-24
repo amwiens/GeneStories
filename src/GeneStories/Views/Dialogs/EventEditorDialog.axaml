@@ -1,0 +1,126 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:GeneStories.ViewModels"
+        x:Class="GeneStories.Views.Dialogs.EventEditorDialog"
+        x:DataType="vm:EventEditorViewModel"
+        Width="700"
+        Height="660"
+        MinWidth="580"
+        MinHeight="520"
+        CanResize="True"
+        ShowInTaskbar="False"
+        WindowDecorations="None"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource GsSurfaceBrush}"
+        FontFamily="{DynamicResource GsBodyFont}">
+
+    <Border BorderBrush="{DynamicResource GsWindowBorderBrush}" BorderThickness="1">
+        <Grid RowDefinitions="Auto,*,Auto">
+
+            <Border Grid.Row="0" Height="52" Padding="22,0,12,0" PointerPressed="OnHeaderPressed">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Path Classes="icon small accent"
+                          Data="M8 2v4 M16 2v4 M3 10h18 M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"
+                          Margin="0,0,12,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding KindLabel}"
+                               FontFamily="{DynamicResource GsDisplayFont}" FontSize="20" FontWeight="SemiBold"
+                               Foreground="{DynamicResource GsTextPrimaryBrush}" VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Classes="caption close" Click="OnCancelClick" ToolTip.Tip="Close">
+                        <Path Classes="icon small" Stroke="{DynamicResource GsTextSecondaryBrush}" Data="M18 6 6 18 M6 6l12 12" />
+                    </Button>
+                </Grid>
+            </Border>
+            <Border Grid.Row="0" Height="1" VerticalAlignment="Bottom" Background="{DynamicResource GsBorderBrush}" />
+
+            <ScrollViewer Grid.Row="1">
+                <StackPanel Margin="28,24,28,22" Spacing="20">
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="field-label" Text="Event type" />
+                        <ComboBox ItemsSource="{Binding EventTypeOptions}"
+                                  SelectedItem="{Binding SelectedEventType, Mode=TwoWay}"
+                                  HorizontalAlignment="Stretch" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="6" IsVisible="{Binding ShowDate}">
+                        <TextBlock Classes="field-label" Text="Date" />
+                        <TextBox Text="{Binding Date, Mode=TwoWay}"
+                                 PlaceholderText="e.g. 12 Jun 1902 or about 1900" />
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding ShowPlace}">
+                        <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBlock Classes="field-label" Text="Place" VerticalAlignment="Center" />
+                                <Button Grid.Column="1"
+                                        Classes="ghost"
+                                        Padding="8,4"
+                                        Command="{Binding AddPlaceCommand}"
+                                        IsVisible="{Binding CanAddPlace}"
+                                        ToolTip.Tip="Add a new place">
+                                    <TextBlock Text="+ New" FontSize="11" />
+                                </Button>
+                            </Grid>
+                            <AutoCompleteBox ItemsSource="{Binding PlaceOptions}"
+                                             SelectedItem="{Binding SelectedPlace, Mode=TwoWay}"
+                                             ValueMemberBinding="{Binding Label}"
+                                             FilterMode="ContainsOrdinal"
+                                             MinimumPrefixLength="0"
+                                             MinimumPopulateDelay="0"
+                                             PlaceholderText="Select a place" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBlock Classes="field-label" Text="Place detail" VerticalAlignment="Center" />
+                                <Button Grid.Column="1"
+                                        Classes="ghost"
+                                        Padding="8,4"
+                                        Command="{Binding AddPlaceDetailCommand}"
+                                        IsVisible="{Binding CanAddPlaceDetail}"
+                                        ToolTip.Tip="Add a place detail for the selected place">
+                                    <TextBlock Text="+ New" FontSize="11" />
+                                </Button>
+                            </Grid>
+                            <AutoCompleteBox ItemsSource="{Binding PlaceDetailOptions}"
+                                             SelectedItem="{Binding SelectedPlaceDetail, Mode=TwoWay}"
+                                             ValueMemberBinding="{Binding Label}"
+                                             FilterMode="ContainsOrdinal"
+                                             MinimumPrefixLength="0"
+                                             MinimumPopulateDelay="0"
+                                             PlaceholderText="Select a place detail" />
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="6" IsVisible="{Binding ShowDescription}">
+                        <TextBlock Classes="field-label" Text="Description" />
+                        <TextBox Classes="multiline"
+                                 Height="120"
+                                 Text="{Binding Description, Mode=TwoWay}"
+                                 PlaceholderText="Add details or a value for this event" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="section-label" Text="OPTIONS" />
+                        <WrapPanel Orientation="Horizontal">
+                            <CheckBox Content="Primary event" IsChecked="{Binding IsPrimary, Mode=TwoWay}" Margin="0,0,16,0" />
+                            <CheckBox Content="Private" IsChecked="{Binding IsPrivate, Mode=TwoWay}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <Border Grid.Row="2" BorderBrush="{DynamicResource GsBorderBrush}" BorderThickness="0,1,0,0" Padding="28,15" Background="{DynamicResource GsSurfaceAltBrush}">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                    <TextBlock Classes="caption" VerticalAlignment="Center" Text="{Binding ValidationMessage}" TextTrimming="CharacterEllipsis" />
+                    <Button Grid.Column="1" Classes="ghost" Content="Cancel" Click="OnCancelClick" />
+                    <Button Grid.Column="2" Classes="primary" MinWidth="120" Click="OnSaveClick" IsEnabled="{Binding CanSave}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Path Classes="icon small" Stroke="{DynamicResource GsAccentTextBrush}" Data="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z M17 21v-8H7v8 M7 3v5h8" />
+                            <TextBlock Text="Save event" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

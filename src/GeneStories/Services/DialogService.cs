@@ -1,9 +1,12 @@
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using GeneStories.Application.Abstractions;
 using GeneStories.Application.Models;
+using GeneStories.Domain;
 using GeneStories.ViewModels;
 using GeneStories.Views.Dialogs;
 
@@ -117,9 +120,40 @@ public sealed class DialogService
         return await dialog.ShowDialog<bool>(Owner);
     }
 
+    /// <summary>
+    /// Shows the place editor and returns the saved place, or null if cancelled.
+    /// </summary>
+    public async Task<Place?> CreatePlaceAsync(
+        IArchiveRepository repository,
+        IReadOnlyList<Place> places,
+        Place? ownerPlace = null,
+        IGeocodingService? geocoding = null)
+    {
+        var editor = new PlaceEditorViewModel(null, places, ownerPlace, geocoding, this);
+        if (!await ShowPlaceEditorAsync(editor))
+            return null;
+
+        var place = new Place();
+        editor.ApplyTo(place);
+        place.Id = await repository.SavePlaceAsync(place);
+        return place;
+    }
+
     public async Task<bool> ShowFamilyEditorAsync(FamilyEditorViewModel editor)
     {
         var dialog = new FamilyEditorDialog { DataContext = editor };
+        return await dialog.ShowDialog<bool>(Owner);
+    }
+
+    public async Task<bool> ShowFactTypeEditorAsync(FactTypeEditorViewModel editor)
+    {
+        var dialog = new FactTypeEditorDialog { DataContext = editor };
+        return await dialog.ShowDialog<bool>(Owner);
+    }
+
+    public async Task<bool> ShowEventEditorAsync(EventEditorViewModel editor)
+    {
+        var dialog = new EventEditorDialog { DataContext = editor };
         return await dialog.ShowDialog<bool>(Owner);
     }
 
@@ -170,4 +204,3 @@ public sealed class DialogService
         await dialog.ShowDialog<bool>(Owner);
     }
 }
-
