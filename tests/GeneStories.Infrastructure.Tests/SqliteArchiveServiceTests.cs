@@ -1,5 +1,4 @@
 using GeneStories.Application.Abstractions;
-using GeneStories.Application.Models;
 using GeneStories.Domain;
 using GeneStories.Infrastructure;
 using GeneStories.Infrastructure.Persistence;
@@ -125,121 +124,6 @@ public class SqliteArchiveServiceTests
     }
 
     [Fact]
-    public async Task OpenAsync_AddsTheFactTypesTableToAnOlderArchive()
-    {
-        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
-
-        // Simulate an archive created before fact types were introduced.
-        await using (var connection = new SqliteConnection($"Data Source={archive.Path};Pooling=False"))
-        {
-            await connection.OpenAsync(TestContext.Current.CancellationToken);
-            await using var command = connection.CreateCommand();
-            command.CommandText = "DROP TABLE FactTypes;";
-            await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
-        }
-
-        archive.Service.Close();
-        var reopenedState = new ArchiveState();
-        var reopened = new SqliteArchiveService(reopenedState, new NullThumbnailService());
-
-        var result = await reopened.OpenAsync(archive.Path, TestContext.Current.CancellationToken);
-
-        Assert.True(result.Success, result.Error);
-
-        var repository = new SqliteArchiveRepository(reopenedState);
-        var page = await repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
-
-        Assert.Equal(65, page.FactTypes.Count);
-        Assert.Contains(page.FactTypes, factType =>
-            factType.Name == "Burial" && factType.GedcomTag == "BURI");
-    }
-
-    [Fact]
-    public async Task OpenAsync_DoesNotReseedFactTypesAfterTheyAreCleared()
-    {
-        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
-
-        // Simulate an archive where the fact type table exists but is intentionally empty.
-        await using (var connection = new SqliteConnection($"Data Source={archive.Path};Pooling=False"))
-        {
-            await connection.OpenAsync(TestContext.Current.CancellationToken);
-            await using var command = connection.CreateCommand();
-            command.CommandText = "DELETE FROM FactTypes;";
-            await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
-        }
-
-        archive.Service.Close();
-        var reopened = new SqliteArchiveService(archive.State, new NullThumbnailService());
-
-        var result = await reopened.OpenAsync(archive.Path, TestContext.Current.CancellationToken);
-
-        Assert.True(result.Success, result.Error);
-        var reopenedPage = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
-        Assert.Empty(reopenedPage.FactTypes);
-    }
-
-    [Fact]
-    public async Task OpenAsync_AddsTheEventsTableToAnOlderArchive()
-    {
-        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
-
-        // Simulate an archive created before events were introduced.
-        await using (var connection = new SqliteConnection($"Data Source={archive.Path};Pooling=False"))
-        {
-            await connection.OpenAsync(TestContext.Current.CancellationToken);
-            await using var command = connection.CreateCommand();
-            command.CommandText = "DROP TABLE Events;";
-            await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
-        }
-
-        archive.Service.Close();
-        var reopened = new SqliteArchiveService(archive.State, new NullThumbnailService());
-
-        var result = await reopened.OpenAsync(archive.Path, TestContext.Current.CancellationToken);
-
-        Assert.True(result.Success, result.Error);
-
-        var personId = await archive.Repository.SavePersonAsync(new Person { GivenName = "Ada" }, TestContext.Current.CancellationToken);
-        var factTypes = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
-        var birth = factTypes.FactTypes.First(factType => factType.Name == "Birth");
-
-        var eventId = await archive.Repository.SaveEventAsync(new GenealogyEvent
-        {
-            EventTypeId = birth.Id,
-            OwnerType = FactRecordType.Person,
-            OwnerId = personId,
-        }, TestContext.Current.CancellationToken);
-
-        var events = await archive.Repository.GetEventsAsync(FactRecordType.Person, personId, TestContext.Current.CancellationToken);
-        Assert.Equal(eventId, Assert.Single(events).Id);
-    }
-
-    [Fact]
-    public async Task OpenAsync_AddsIsBuiltInColumnAndMarksSeededRowsInAnExistingArchive()
-    {
-        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
-
-        // Simulate an archive created before the built-in flag existed.
-        await using (var connection = new SqliteConnection($"Data Source={archive.Path};Pooling=False"))
-        {
-            await connection.OpenAsync(TestContext.Current.CancellationToken);
-            await using var command = connection.CreateCommand();
-            command.CommandText = "ALTER TABLE FactTypes DROP COLUMN IsBuiltIn;";
-            await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
-        }
-
-        archive.Service.Close();
-        var reopened = new SqliteArchiveService(archive.State, new NullThumbnailService());
-
-        var result = await reopened.OpenAsync(archive.Path, TestContext.Current.CancellationToken);
-
-        Assert.True(result.Success, result.Error);
-        var page = await archive.Repository.GetFactTypesPageAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(65, page.FactTypes.Count);
-        Assert.All(page.FactTypes, factType => Assert.True(factType.IsBuiltIn));
-    }
-
-    [Fact]
     public async Task CreateAsync_DoesNotCreateBirthAndDeathColumnsOnPeople()
     {
         await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
@@ -250,44 +134,6 @@ public class SqliteArchiveServiceTests
         Assert.DoesNotContain("BirthPlaceId", columns);
         Assert.DoesNotContain("DeathDate", columns);
         Assert.DoesNotContain("DeathPlaceId", columns);
-    }
-
-    [Fact]
-    public async Task OpenAsync_RemovesBirthAndDeathColumnsFromAnOlderArchive()
-    {
-        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
-        await archive.Repository.SavePersonAsync(new Person
-        {
-            GivenName = "Ada",
-            Surname = "Lovelace",
-        }, TestContext.Current.CancellationToken);
-
-        // Simulate an archive created before vital details moved to the events table.
-        await using (var connection = new SqliteConnection($"Data Source={archive.Path};Pooling=False"))
-        {
-            await connection.OpenAsync(TestContext.Current.CancellationToken);
-            foreach (var column in new[] { "BirthDate", "BirthPlaceId", "DeathDate", "DeathPlaceId" })
-            {
-                await using var command = connection.CreateCommand();
-                command.CommandText = $"ALTER TABLE People ADD COLUMN \"{column}\" NULL;";
-                await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
-            }
-        }
-
-        archive.Service.Close();
-        var reopened = new SqliteArchiveService(archive.State, new NullThumbnailService());
-
-        var result = await reopened.OpenAsync(archive.Path, TestContext.Current.CancellationToken);
-
-        Assert.True(result.Success, result.Error);
-        var columns = await ReadPeopleColumnsAsync(archive.Path, TestContext.Current.CancellationToken);
-        Assert.DoesNotContain("BirthDate", columns);
-        Assert.DoesNotContain("BirthPlaceId", columns);
-        Assert.DoesNotContain("DeathDate", columns);
-        Assert.DoesNotContain("DeathPlaceId", columns);
-
-        var page = await archive.Repository.GetPeoplePageAsync(TestContext.Current.CancellationToken);
-        Assert.Equal("Ada Lovelace", Assert.Single(page.People).FullName);
     }
 
     [Fact]
@@ -334,73 +180,6 @@ public class SqliteArchiveServiceTests
             service.Close();
             Directory.Delete(directory, recursive: true);
         }
-    }
-
-    [Fact]
-    public async Task OpenAsync_MovesMarriageDetailsToEventsAndRemovesColumnsFromAnOlderArchive()
-    {
-        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
-        var partnerOneId = await archive.Repository.SavePersonAsync(
-            new Person { GivenName = "Arthur" }, TestContext.Current.CancellationToken);
-        var partnerTwoId = await archive.Repository.SavePersonAsync(
-            new Person { GivenName = "Eleanor" }, TestContext.Current.CancellationToken);
-        var placeId = await archive.Repository.SavePlaceAsync(
-            new Place { Name = "Ashford" }, TestContext.Current.CancellationToken);
-        var familyId = await archive.Repository.SaveFamilyAsync(
-            new Family
-            {
-                Partner1Id = partnerOneId,
-                Partner2Id = partnerTwoId,
-                Notes = "Parish church",
-            },
-            Array.Empty<FamilyChildLink>(),
-            TestContext.Current.CancellationToken);
-
-        // Simulate an archive created before marriage details moved to the events table.
-        await using (var connection = new SqliteConnection($"Data Source={archive.Path};Pooling=False"))
-        {
-            await connection.OpenAsync(TestContext.Current.CancellationToken);
-            foreach (var sql in new[]
-            {
-                "ALTER TABLE Families ADD COLUMN \"MarriageDate\" TEXT NULL;",
-                "ALTER TABLE Families ADD COLUMN \"MarriagePlaceId\" INTEGER NULL;",
-                $"UPDATE Families SET \"MarriageDate\" = '4 Oct 1902', \"MarriagePlaceId\" = {placeId} WHERE \"Id\" = {familyId};",
-            })
-            {
-                await using var command = connection.CreateCommand();
-                command.CommandText = sql;
-                await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
-            }
-        }
-
-        archive.Service.Close();
-        var reopened = new SqliteArchiveService(archive.State, new NullThumbnailService());
-
-        var result = await reopened.OpenAsync(archive.Path, TestContext.Current.CancellationToken);
-
-        Assert.True(result.Success, result.Error);
-        var columns = await ReadColumnsAsync(archive.Path, "Families", TestContext.Current.CancellationToken);
-        Assert.DoesNotContain("MarriageDate", columns);
-        Assert.DoesNotContain("MarriagePlaceId", columns);
-
-        var events = await archive.Repository.GetEventsAsync(FactRecordType.Family, familyId, TestContext.Current.CancellationToken);
-        var marriage = Assert.Single(events);
-        Assert.Equal("4 Oct 1902", marriage.Date);
-        Assert.Equal(placeId, marriage.PlaceId);
-        Assert.True(marriage.IsPrimary);
-
-        var page = await archive.Repository.GetFamiliesPageAsync(TestContext.Current.CancellationToken);
-        var family = Assert.Single(page.Families);
-        Assert.Equal("Married 4 Oct 1902 · Ashford", family.MarriageLabel);
-        Assert.Equal("Arthur", family.Partner1?.GivenName);
-        Assert.Equal("Eleanor", family.Partner2?.GivenName);
-        Assert.Equal("Parish church", family.Notes);
-
-        // A second open must not duplicate the migrated event.
-        archive.Service.Close();
-        var reopenedAgain = new SqliteArchiveService(archive.State, new NullThumbnailService());
-        Assert.True((await reopenedAgain.OpenAsync(archive.Path, TestContext.Current.CancellationToken)).Success);
-        Assert.Single(await archive.Repository.GetEventsAsync(FactRecordType.Family, familyId, TestContext.Current.CancellationToken));
     }
 
     private static async Task<List<string>> ReadPeopleColumnsAsync(

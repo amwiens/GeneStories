@@ -3,8 +3,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GeneStories.Infrastructure.Persistence;
 
-internal sealed record BuiltInFactTypeKey(FactRecordType RecordType, string Name, string GedcomTag);
-
 /// <summary>
 /// Built-in fact types supplied when the FactTypes table is first created.
 /// Definitions are written as explicit entities so new defaults can be added
@@ -12,14 +10,6 @@ internal sealed record BuiltInFactTypeKey(FactRecordType RecordType, string Name
 /// </summary>
 internal static class FactTypeSeedData
 {
-    /// <summary>
-    /// Keys used to identify the shipped defaults when upgrading older archives.
-    /// </summary>
-    public static IReadOnlyList<BuiltInFactTypeKey> BuiltInKeys { get; } =
-        CreateDefaultFactTypes(DateTime.UnixEpoch)
-            .Select(factType => new BuiltInFactTypeKey(factType.RecordType, factType.Name, factType.GedcomTag))
-            .ToList();
-
     /// <summary>
     /// Adds the default definitions only while the table is being initialized.
     /// An empty table after user deletions must stay empty.
