@@ -217,13 +217,13 @@ public class SqliteArchiveRepositoryTests
         var media = page.MediaLinks[personId];
 
         Assert.Equal(2, media.Count);
-        Assert.Equal(firstMediaId, media[0].MediaItemId);
-        Assert.Equal("On their wedding day", media[0].DisplayLabel);
-        Assert.Equal("12 Jun 1902", media[0].DateLabel);
-        Assert.Equal([1, 2, 3], media[0].Thumbnail);
-        Assert.Equal(secondMediaId, media[1].MediaItemId);
-        Assert.Equal("Birth certificate", media[1].DisplayLabel);
-        Assert.Equal("14 Feb 1878", media[1].DateLabel);
+        Assert.Equal(secondMediaId, media[0].MediaItemId);
+        Assert.Equal("Birth certificate", media[0].DisplayLabel);
+        Assert.Equal("14 Feb 1878", media[0].DateLabel);
+        Assert.Equal(firstMediaId, media[1].MediaItemId);
+        Assert.Equal("On their wedding day", media[1].DisplayLabel);
+        Assert.Equal("12 Jun 1902", media[1].DateLabel);
+        Assert.Equal([1, 2, 3], media[1].Thumbnail);
     }
 
     [Fact]
@@ -270,13 +270,13 @@ public class SqliteArchiveRepositoryTests
         var media = page.MediaLinks[familyId];
 
         Assert.Equal(2, media.Count);
-        Assert.Equal(firstMediaId, media[0].MediaItemId);
-        Assert.Equal("On their wedding day", media[0].DisplayLabel);
-        Assert.Equal("12 Jun 1902", media[0].DateLabel);
-        Assert.Equal([1, 2, 3], media[0].Thumbnail);
-        Assert.Equal(secondMediaId, media[1].MediaItemId);
-        Assert.Equal("Birth certificate", media[1].DisplayLabel);
-        Assert.Equal("14 Feb 1878", media[1].DateLabel);
+        Assert.Equal(secondMediaId, media[0].MediaItemId);
+        Assert.Equal("Birth certificate", media[0].DisplayLabel);
+        Assert.Equal("14 Feb 1878", media[0].DateLabel);
+        Assert.Equal(firstMediaId, media[1].MediaItemId);
+        Assert.Equal("On their wedding day", media[1].DisplayLabel);
+        Assert.Equal("12 Jun 1902", media[1].DateLabel);
+        Assert.Equal([1, 2, 3], media[1].Thumbnail);
     }
 
     [Fact]
@@ -339,6 +339,64 @@ public class SqliteArchiveRepositoryTests
         Assert.Equal(registerMediaId, detailMedia.MediaItemId);
         Assert.Equal("Church register", detailMedia.DisplayLabel);
         Assert.Equal("1881", detailMedia.DateLabel);
+    }
+
+    [Theory]
+    [InlineData(MediaLinkType.Person)]
+    [InlineData(MediaLinkType.Family)]
+    [InlineData(MediaLinkType.Place)]
+    public async Task GetPageAsync_OrdersLinkedMediaByDateWithUndatedLast(MediaLinkType linkType)
+    {
+        await using var archive = await TestArchive.CreateAsync(TestContext.Current.CancellationToken);
+        var ownerId = linkType switch
+        {
+            MediaLinkType.Person => await archive.Repository.SavePersonAsync(
+                new Person { GivenName = "Arthur" }, TestContext.Current.CancellationToken),
+            MediaLinkType.Family => await archive.Repository.SaveFamilyAsync(
+                new Family(), Array.Empty<FamilyChildLink>(), TestContext.Current.CancellationToken),
+            _ => await archive.Repository.SavePlaceAsync(
+                new Place { Name = "Ashford" }, TestContext.Current.CancellationToken),
+        };
+
+        var laterId = await AddMediaAsync(archive, "Later", "12 Jun 1902", 1);
+        var undatedId = await AddMediaAsync(archive, "Undated", null, 2);
+        var earlierId = await AddMediaAsync(archive, "Earlier", "14 Feb 1878", 3);
+        var vagueId = await AddMediaAsync(archive, "Vague", "circa 1900?", 4);
+
+        foreach (var mediaId in new[] { laterId, undatedId, earlierId, vagueId })
+        {
+            await archive.Repository.AddAttachmentAsync(new MediaAttachment
+            {
+                MediaItemId = mediaId,
+                LinkType = linkType,
+                TargetId = ownerId,
+            }, TestContext.Current.CancellationToken);
+        }
+
+        var links = linkType switch
+        {
+            MediaLinkType.Person => (await archive.Repository.GetPeoplePageAsync(TestContext.Current.CancellationToken)).MediaLinks[ownerId],
+            MediaLinkType.Family => (await archive.Repository.GetFamiliesPageAsync(TestContext.Current.CancellationToken)).MediaLinks[ownerId],
+            _ => (await archive.Repository.GetPlacesPageAsync(TestContext.Current.CancellationToken)).MediaLinks[ownerId],
+        };
+
+        Assert.Equal([earlierId, laterId, vagueId, undatedId], links.Select(link => link.MediaItemId));
+    }
+
+    private static async Task<int> AddMediaAsync(
+        TestArchive archive,
+        string title,
+        string? dateText,
+        int addedDay)
+    {
+        return await archive.Repository.AddMediaAsync(new MediaItem
+        {
+            Title = title,
+            FilePath = $"photos/{title}.jpg",
+            Type = MediaType.Image,
+            DateText = dateText,
+            AddedUtc = new DateTime(2026, 1, addedDay, 0, 0, 0, DateTimeKind.Utc),
+        }, TestContext.Current.CancellationToken);
     }
 
     [Fact]

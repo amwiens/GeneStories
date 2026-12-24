@@ -443,7 +443,10 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
 
         return links
             .Where(link => link.MediaItem is not null)
-            .OrderBy(link => link.MediaItem!.AddedUtc)
+            .OrderBy(link => LinkedMediaItem.DateSortBucket(link.MediaItem!.DateText))
+            .ThenBy(link => LinkedMediaItem.DateSortValue(link.MediaItem!.DateText))
+            .ThenBy(link => link.MediaItem!.AddedUtc)
+            .ThenBy(link => link.MediaItemId)
             .GroupBy(link => link.TargetId)
             .ToDictionary(
                 group => group.Key,

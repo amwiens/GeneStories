@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -635,16 +634,16 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         matches = (SelectedSort?.Key ?? "title") switch
         {
             "date" => matches
-                .OrderBy(card => GetDateSortBucket(card.Item.DateText))
-                .ThenBy(card => GetDateSortValue(card.Item.DateText))
+                .OrderBy(card => LinkedMediaItem.DateSortBucket(card.Item.DateText))
+                .ThenBy(card => LinkedMediaItem.DateSortValue(card.Item.DateText))
                 .ThenBy(card => card.Title, StringComparer.OrdinalIgnoreCase),
             "type" => matches
                 .OrderBy(card => card.Item.Type.ToString(), StringComparer.OrdinalIgnoreCase)
                 .ThenBy(card => card.Title, StringComparer.OrdinalIgnoreCase),
             _ => matches
                 .OrderBy(card => card.Title, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(card => GetDateSortBucket(card.Item.DateText))
-                .ThenBy(card => GetDateSortValue(card.Item.DateText)),
+                .ThenBy(card => LinkedMediaItem.DateSortBucket(card.Item.DateText))
+                .ThenBy(card => LinkedMediaItem.DateSortValue(card.Item.DateText)),
         };
 
         var list = matches.ToList();
@@ -670,27 +669,6 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
             EmptyTitle = "No items match";
             EmptyMessage = $"Nothing in the library matches \u201c{query}\u201d. Try another search or filter.";
         }
-    }
-
-    private static int GetDateSortBucket(string? dateText)
-    {
-        if (string.IsNullOrWhiteSpace(dateText))
-            return 2; // no date last
-        return DateTime.TryParse(dateText, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out _)
-            || DateTime.TryParse(dateText, CultureInfo.CurrentCulture, DateTimeStyles.AllowWhiteSpaces, out _)
-            ? 0 // parseable dates first
-            : 1; // unparseable but present after parseable
-    }
-
-    private static DateTime GetDateSortValue(string? dateText)
-    {
-        if (string.IsNullOrWhiteSpace(dateText))
-            return DateTime.MaxValue;
-        if (DateTime.TryParse(dateText, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var invariant))
-            return invariant.Date;
-        if (DateTime.TryParse(dateText, CultureInfo.CurrentCulture, DateTimeStyles.AllowWhiteSpaces, out var current))
-            return current.Date;
-        return DateTime.MaxValue;
     }
 
     [RelayCommand]

@@ -83,4 +83,20 @@ public class LinkedMediaItemTests
 
         Assert.False(link.HasThumbnail);
     }
+
+    [Fact]
+    public void DateSort_PutsParseableDatesFirstUnparseableNextAndUndatedLast()
+    {
+        Assert.Equal(2, LinkedMediaItem.DateSortBucket(null));
+        Assert.Equal(2, LinkedMediaItem.DateSortBucket("   "));
+        Assert.Equal(1, LinkedMediaItem.DateSortBucket("circa 1900?"));
+        Assert.Equal(0, LinkedMediaItem.DateSortBucket("12 Jun 1902"));
+
+        var earlier = LinkedMediaItem.DateSortValue("14 Feb 1878");
+        var later = LinkedMediaItem.DateSortValue("12 Jun 1902");
+
+        Assert.True(earlier < later);
+        Assert.Equal(DateTime.MaxValue, LinkedMediaItem.DateSortValue(null));
+        Assert.Equal(DateTime.MaxValue, LinkedMediaItem.DateSortValue("circa 1900?"));
+    }
 }
