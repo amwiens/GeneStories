@@ -504,9 +504,8 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             .ToListAsync(cancellationToken);
 
         return events
-            .OrderBy(entry => entry.IsPrimary ? 0 : 1)
-            .ThenBy(entry => entry.Date)
-            .ThenBy(entry => entry.EventType?.Name)
+            .OrderBy(entry => EventListItem.DateSortBucket(entry.Date) == 0 ? 0 : 1)
+            .ThenBy(entry => EventListItem.DateSortValue(entry.Date))
             .ThenBy(entry => entry.Id)
             .GroupBy(entry => entry.OwnerId)
             .ToDictionary(

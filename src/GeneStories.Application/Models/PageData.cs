@@ -44,6 +44,16 @@ public sealed record EventListItem(
         : IsPrivate ? "Private"
         : string.Empty;
     public bool HasFlags => IsPrimary || IsPrivate;
+
+    /// <summary>
+    /// Orders dated events before undated events. Parseable dates sort chronologically,
+    /// other nonblank dates follow them, and items with no date go last.
+    /// </summary>
+    public static int DateSortBucket(string? dateText) =>
+        LinkedMediaItem.DateSortBucket(dateText);
+
+    public static DateTime DateSortValue(string? dateText) =>
+        LinkedMediaItem.DateSortValue(dateText);
 }
 
 /// <summary>
