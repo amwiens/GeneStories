@@ -259,7 +259,7 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="appModels:LinkedMediaItem">
                                                 <Border Classes="inset" Padding="10">
-                                                    <Grid ColumnDefinitions="52,*" ColumnSpacing="12">
+                                                    <Grid ColumnDefinitions="52,*,Auto" ColumnSpacing="12">
                                                         <Border Width="52"
                                                                 Height="52"
                                                                 CornerRadius="12"
@@ -292,6 +292,17 @@
                                                                        Classes="caption"
                                                                        FontSize="10" />
                                                         </StackPanel>
+                                                        <Button Grid.Column="2"
+                                                                Classes="icon-button"
+                                                                Width="28"
+                                                                Height="28"
+                                                                VerticalAlignment="Center"
+                                                                Command="{Binding $parent[UserControl].((vm:PlacesViewModel)DataContext).EditMediaCaptionCommand}"
+                                                                CommandParameter="{Binding}"
+                                                                ToolTip.Tip="Edit caption">
+                                                            <Path Classes="icon small"
+                                                                  Data="M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                                                        </Button>
                                                     </Grid>
                                                 </Border>
                                             </DataTemplate>

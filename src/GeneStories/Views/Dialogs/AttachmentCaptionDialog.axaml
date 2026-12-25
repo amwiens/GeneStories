@@ -1,0 +1,61 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:GeneStories.ViewModels"
+        x:Class="GeneStories.Views.Dialogs.AttachmentCaptionDialog"
+        x:DataType="vm:AttachmentCaptionEditorViewModel"
+        Width="480"
+        SizeToContent="Height"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowDecorations="None"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource GsSurfaceBrush}"
+        FontFamily="{DynamicResource GsBodyFont}">
+
+    <Border BorderBrush="{DynamicResource GsWindowBorderBrush}" BorderThickness="1">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+            <Border Grid.Row="0" Height="52" Padding="22,0,12,0" PointerPressed="OnHeaderPressed">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Path Classes="icon small accent"
+                          Data="M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"
+                          Margin="0,0,12,0" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Text="{Binding Heading}"
+                                   FontFamily="{DynamicResource GsDisplayFont}"
+                                   FontSize="20"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource GsTextPrimaryBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="caption" Text="{Binding Subheading}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Classes="caption close" Click="OnCancelClick" ToolTip.Tip="Close">
+                        <Path Classes="icon small" Stroke="{DynamicResource GsTextSecondaryBrush}" Data="M18 6 6 18 M6 6l12 12" />
+                    </Button>
+                </Grid>
+            </Border>
+            <Border Grid.Row="0" Height="1" VerticalAlignment="Bottom" Background="{DynamicResource GsBorderBrush}" />
+
+            <StackPanel Grid.Row="1" Margin="28,24,28,20" Spacing="8">
+                <TextBlock Classes="field-label" Text="CAPTION" />
+                <TextBox Name="CaptionBox"
+                         Text="{Binding Caption, Mode=TwoWay}"
+                         PlaceholderText="Optional caption for this link"
+                         KeyDown="OnCaptionKeyDown" />
+                <TextBlock Classes="caption" Text="Leave blank to show the media title instead." TextWrapping="Wrap" />
+            </StackPanel>
+
+            <Border Grid.Row="2" BorderBrush="{DynamicResource GsBorderBrush}" BorderThickness="0,1,0,0" Padding="28,15" Background="{DynamicResource GsSurfaceAltBrush}">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                    <TextBlock Grid.Column="0" Classes="caption" VerticalAlignment="Center" Text="Saved on this media link only." />
+                    <Button Grid.Column="1" Classes="ghost" Content="Cancel" Click="OnCancelClick" />
+                    <Button Grid.Column="2" Classes="primary" MinWidth="120" Click="OnSaveClick">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Path Classes="icon small" Stroke="{DynamicResource GsAccentTextBrush}" Data="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z M17 21v-8H7v8 M7 3v5h8" />
+                            <TextBlock Text="Save caption" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

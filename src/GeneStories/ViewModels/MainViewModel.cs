@@ -59,7 +59,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             PlacesPage.GetMediaLinksFor,
             PlacesPage.GetWebsiteLinksFor,
             urlLauncher,
-            dialogs);
+            dialogs,
+            repository,
+            PlacesPage.LoadAsync);
         PlacesPage.PlaceDetailRequested += PlaceDetailPage.Show;
         PlacesPage.PlaceDetailRequested += (_, _) => CurrentPage = PlaceDetailPage;
         LibraryPage = new LibraryViewModel(archive, repository, thumbnails, websiteMetadata, imageTextExtractor, urlLauncher, dialogs, toasts, events);

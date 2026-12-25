@@ -199,6 +199,20 @@ public partial class PlacesViewModel : ViewModelBase, IArchivePage
             ? links
             : Array.Empty<LinkedWebsite>();
 
+    [RelayCommand]
+    private Task EditMediaCaptionAsync(LinkedMediaItem? item)
+        => item is null
+            ? Task.CompletedTask
+            : MediaCaptionEditing.EditAsync(
+                item.AttachmentId,
+                item.Title,
+                SelectedPlace?.Name ?? string.Empty,
+                item.Caption,
+                _repository,
+                _dialogs,
+                LoadAsync,
+                _toasts);
+
     private void RefreshWebsiteLinks()
     {
         var links = SelectedPlace is { } place

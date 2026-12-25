@@ -267,6 +267,20 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
         };
     }
 
+    [RelayCommand]
+    private Task EditMediaCaptionAsync(LinkedMediaItem? item)
+        => item is null
+            ? Task.CompletedTask
+            : MediaCaptionEditing.EditAsync(
+                item.AttachmentId,
+                item.Title,
+                SelectedFamily?.DisplayName ?? string.Empty,
+                item.Caption,
+                _repository,
+                _dialogs,
+                LoadAsync,
+                _toasts);
+
     private void RefreshWebsiteLinks()
     {
         var links = SelectedFamily is { } family && _websiteLinks.TryGetValue(family.Id, out var websites)

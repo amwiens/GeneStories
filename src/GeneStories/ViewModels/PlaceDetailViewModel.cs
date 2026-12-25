@@ -19,6 +19,8 @@ public partial class PlaceDetailViewModel : ViewModelBase
     private readonly Func<int, IReadOnlyList<LinkedWebsite>> _getPlaceWebsites;
     private readonly IUrlLauncher _urlLauncher;
     private readonly DialogService _dialogs;
+    private readonly IArchiveRepository? _repository;
+    private readonly Func<Task>? _refreshPlaces;
 
     public PlaceDetailViewModel(
         Action goBack,
@@ -27,7 +29,9 @@ public partial class PlaceDetailViewModel : ViewModelBase
         Func<int, IReadOnlyList<LinkedMediaItem>> getPlaceMedia,
         Func<int, IReadOnlyList<LinkedWebsite>> getPlaceWebsites,
         IUrlLauncher urlLauncher,
-        DialogService dialogs)
+        DialogService dialogs,
+        IArchiveRepository? repository = null,
+        Func<Task>? refreshPlaces = null)
     {
         _goBack = goBack;
         _editPlace = editPlace;
@@ -36,6 +40,8 @@ public partial class PlaceDetailViewModel : ViewModelBase
         _getPlaceWebsites = getPlaceWebsites;
         _urlLauncher = urlLauncher;
         _dialogs = dialogs;
+        _repository = repository;
+        _refreshPlaces = refreshPlaces;
     }
 
     [ObservableProperty]
@@ -85,6 +91,27 @@ public partial class PlaceDetailViewModel : ViewModelBase
             1 => "1 item",
             _ => $"{PlaceMedia.Count} items",
         };
+    }
+
+    [RelayCommand]
+    private Task EditMediaCaptionAsync(LinkedMediaItem? item)
+    {
+        if (item is null || _repository is null)
+            return Task.CompletedTask;
+
+        return MediaCaptionEditing.EditAsync(
+            item.AttachmentId,
+            item.Title,
+            Place?.Name ?? string.Empty,
+            item.Caption,
+            _repository,
+            _dialogs,
+            async () =>
+            {
+                if (_refreshPlaces is not null)
+                    await _refreshPlaces();
+                RefreshPlaceMedia();
+            });
     }
 
     private void RefreshWebsiteLinks()

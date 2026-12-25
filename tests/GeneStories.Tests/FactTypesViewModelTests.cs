@@ -111,6 +111,7 @@ public class FactTypesViewModelTests
         public Task RemoveWebsiteAttachmentAsync(int attachmentId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
         public Task RemoveAttachmentAsync(int attachmentId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
         public Task TogglePrimaryAttachmentAsync(int attachmentId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task UpdateAttachmentCaptionAsync(int attachmentId, string? caption, CancellationToken cancellationToken = default) => throw new NotImplementedException();
         public Task AddTagAsync(int mediaItemId, string name, CancellationToken cancellationToken = default) => throw new NotImplementedException();
         public Task RemoveTagAsync(int tagId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
     }

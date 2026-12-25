@@ -175,6 +175,22 @@ public sealed class DialogService
         return await dialog.ShowDialog<bool>(Owner);
     }
 
+    /// <summary>
+    /// Shows the caption editor for a media link. Returns null when cancelled,
+    /// or the edited caption (empty to clear it) when saved.
+    /// </summary>
+    public async Task<string?> ShowAttachmentCaptionEditorAsync(
+        string heading,
+        string subheading,
+        string? caption)
+    {
+        var editor = new AttachmentCaptionEditorViewModel(heading, subheading, caption);
+        var dialog = new AttachmentCaptionDialog { DataContext = editor };
+        return await dialog.ShowDialog<bool>(Owner)
+            ? editor.Caption
+            : null;
+    }
+
     public async Task<bool> ConfirmAsync(
         string title,
         string message,
