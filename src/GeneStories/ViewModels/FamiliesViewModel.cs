@@ -324,7 +324,13 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
     [RelayCommand]
     private async Task AddFamilyAsync()
     {
-        var editor = new FamilyEditorViewModel(null, _people);
+        var factTypes = (await _repository.GetFactTypesPageAsync()).FactTypes;
+        var editor = new FamilyEditorViewModel(
+            null,
+            _people,
+            _places,
+            factTypes,
+            createPlaceAsync: CreatePlaceForEventAsync);
         if (!await _dialogs.ShowFamilyEditorAsync(editor))
             return;
         await SaveEditorAsync(editor);
@@ -401,6 +407,13 @@ public partial class FamiliesViewModel : ViewModelBase, IArchivePage
 
             editor.ApplyTo(family);
             var id = await _repository.SaveFamilyAsync(family, childLinks);
+
+            if (editor.IsNew)
+            {
+                var marriageEvent = editor.BuildMarriageEvent(id, DateTime.UtcNow);
+                if (marriageEvent is not null)
+                    await _repository.SaveEventAsync(marriageEvent);
+            }
 
             SelectedFamily = null;
             await LoadAsync();
