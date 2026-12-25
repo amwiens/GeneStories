@@ -82,6 +82,8 @@ public interface IArchiveRepository
 
     Task TogglePrimaryAttachmentAsync(int attachmentId, CancellationToken cancellationToken = default);
 
+    Task UpdateAttachmentCaptionAsync(int attachmentId, string? caption, CancellationToken cancellationToken = default);
+
     Task AddTagAsync(int mediaItemId, string name, CancellationToken cancellationToken = default);
 
     Task RemoveTagAsync(int tagId, CancellationToken cancellationToken = default);

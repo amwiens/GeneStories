@@ -228,7 +228,13 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         if (_isDetailsOpen)
             value.LoadViewerImage();
 
-        var editor = new MediaEditorViewModel(value.Item, RemoveAttachmentAsync, TogglePrimaryAttachmentAsync, RemoveTagAsync, _tagSuggestions)
+        var editor = new MediaEditorViewModel(
+            value.Item,
+            RemoveAttachmentAsync,
+            TogglePrimaryAttachmentAsync,
+            EditAttachmentCaptionAsync,
+            RemoveTagAsync,
+            _tagSuggestions)
         {
             PersonTargets = _personTargets,
             FamilyTargets = _familyTargets,
@@ -926,6 +932,24 @@ public partial class LibraryViewModel : ViewModelBase, IArchivePage
         {
             await _dialogs.ShowErrorAsync("Could not update primary link", ex.Message);
         }
+    }
+
+    private Task EditAttachmentCaptionAsync(AttachmentViewModel attachment)
+    {
+        var mediaId = Editor?.Id;
+        return MediaCaptionEditing.EditAsync(
+            attachment.Model.Id,
+            Editor?.Title ?? string.Empty,
+            attachment.TargetLabel,
+            attachment.Model.Caption,
+            _repository,
+            _dialogs,
+            async () =>
+            {
+                _selectedMediaId = mediaId;
+                await LoadAsync();
+            },
+            _toasts);
     }
 
     private async Task RemoveAttachmentAsync(AttachmentViewModel attachment)

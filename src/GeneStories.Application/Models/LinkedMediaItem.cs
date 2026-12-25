@@ -12,7 +12,8 @@ public sealed record LinkedMediaItem(
     string? DateText,
     string TypeLabel,
     string FileName,
-    byte[]? Thumbnail)
+    byte[]? Thumbnail,
+    int AttachmentId = 0)
 {
     /// <summary>
     /// Uses the attachment caption when one was supplied, otherwise the media title.

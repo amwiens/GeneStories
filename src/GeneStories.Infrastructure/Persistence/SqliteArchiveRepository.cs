@@ -458,7 +458,8 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
                         link.MediaItem.DateText,
                         link.MediaItem.TypeLabel,
                         link.MediaItem.FileName,
-                        link.MediaItem.Thumbnail))
+                        link.MediaItem.Thumbnail,
+                        link.Id))
                     .ToList());
     }
 
@@ -900,6 +901,21 @@ public sealed class SqliteArchiveRepository : IArchiveRepository
             selected.IsPrimary = true;
         }
 
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task UpdateAttachmentCaptionAsync(
+        int attachmentId,
+        string? caption,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = CreateContext();
+        var attachment = await db.MediaAttachments
+            .FirstOrDefaultAsync(existing => existing.Id == attachmentId, cancellationToken);
+        if (attachment is null)
+            return;
+
+        attachment.Caption = string.IsNullOrWhiteSpace(caption) ? null : caption.Trim();
         await db.SaveChangesAsync(cancellationToken);
     }
 

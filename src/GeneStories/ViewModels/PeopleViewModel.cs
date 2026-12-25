@@ -251,6 +251,20 @@ public partial class PeopleViewModel : ViewModelBase, IArchivePage
         };
     }
 
+    [RelayCommand]
+    private Task EditMediaCaptionAsync(LinkedMediaItem? item)
+        => item is null
+            ? Task.CompletedTask
+            : MediaCaptionEditing.EditAsync(
+                item.AttachmentId,
+                item.Title,
+                SelectedPerson?.FullName ?? string.Empty,
+                item.Caption,
+                _repository,
+                _dialogs,
+                LoadAsync,
+                _toasts);
+
     private void RefreshWebsiteLinks()
     {
         var links = SelectedPerson is { } person && _websiteLinks.TryGetValue(person.Id, out var websites)

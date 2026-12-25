@@ -18,21 +18,25 @@ public sealed partial class AttachmentViewModel : ObservableObject
 {
     private readonly Func<AttachmentViewModel, Task> _remove;
     private readonly Func<AttachmentViewModel, Task> _togglePrimary;
+    private readonly Func<AttachmentViewModel, Task> _editCaption;
 
     public AttachmentViewModel(
         MediaAttachment attachment,
         Func<AttachmentViewModel, Task> remove,
-        Func<AttachmentViewModel, Task> togglePrimary)
+        Func<AttachmentViewModel, Task> togglePrimary,
+        Func<AttachmentViewModel, Task> editCaption)
     {
         Model = attachment;
         _remove = remove;
         _togglePrimary = togglePrimary;
+        _editCaption = editCaption;
     }
 
     public MediaAttachment Model { get; }
     public string TargetLabel => Model.TargetLabel;
     public string TargetKind => Model.TargetKind;
-    public string Caption => string.IsNullOrWhiteSpace(Model.Caption) ? "No caption" : Model.Caption!;
+    public string Caption => Model.Caption?.Trim() ?? string.Empty;
+    public bool HasCaption => Caption.Length > 0;
     public string TargetInitial => TargetLabel.Length == 0 ? "?" : TargetLabel.Trim()[0].ToString().ToUpperInvariant();
     public bool IsPrimary => Model.IsPrimary;
     public string PrimaryLabel => Model.IsPrimary ? "Primary" : "Make primary";
@@ -42,6 +46,9 @@ public sealed partial class AttachmentViewModel : ObservableObject
 
     [RelayCommand]
     private Task TogglePrimaryAsync() => _togglePrimary(this);
+
+    [RelayCommand]
+    private Task EditCaptionAsync() => _editCaption(this);
 }
 
 public sealed partial class TagViewModel : ObservableObject
@@ -67,6 +74,7 @@ public sealed partial class MediaEditorViewModel : ObservableObject
         MediaItem item,
         Func<AttachmentViewModel, Task> removeAttachment,
         Func<AttachmentViewModel, Task> togglePrimaryAttachment,
+        Func<AttachmentViewModel, Task> editAttachmentCaption,
         Func<TagViewModel, Task> removeTag,
         IReadOnlyList<string>? tagSuggestions = null)
     {
@@ -83,7 +91,7 @@ public sealed partial class MediaEditorViewModel : ObservableObject
         AddedLabel = item.AddedUtc.ToLocalTime().ToString("d MMM yyyy");
         Attachments = new ObservableCollection<AttachmentViewModel>(
             item.Attachments.Select(attachment =>
-                new AttachmentViewModel(attachment, removeAttachment, togglePrimaryAttachment)));
+                new AttachmentViewModel(attachment, removeAttachment, togglePrimaryAttachment, editAttachmentCaption)));
         Tags = new ObservableCollection<TagViewModel>(
             item.Tags
                 .OrderBy(tag => tag.Name, StringComparer.OrdinalIgnoreCase)
