@@ -62,6 +62,39 @@
                         </Grid>
                     </StackPanel>
 
+                    <StackPanel Spacing="12" IsVisible="{Binding ShowMarriageFields}">
+                        <TextBlock Classes="section-label" Text="MARRIAGE" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="field-label" Text="Marriage date" />
+                                <TextBox PlaceholderText="e.g. 12 Jun 1902" Text="{Binding MarriageDate, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="6">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <TextBlock Classes="field-label" Text="Marriage place" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1"
+                                            Classes="ghost"
+                                            Padding="8,4"
+                                            Command="{Binding AddPlaceCommand}"
+                                            IsVisible="{Binding CanAddPlace}"
+                                            ToolTip.Tip="Add a new place">
+                                        <TextBlock Text="+ New" FontSize="11" />
+                                    </Button>
+                                </Grid>
+                                <AutoCompleteBox ItemsSource="{Binding PlaceOptions}"
+                                                 SelectedItem="{Binding SelectedMarriagePlace, Mode=TwoWay}"
+                                                 ValueMemberBinding="{Binding Label}"
+                                                 FilterMode="ContainsOrdinal"
+                                                 MinimumPrefixLength="0"
+                                                 MinimumPopulateDelay="0"
+                                                 PlaceholderText="Select a place" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Classes="caption"
+                                   Text="Marriage details are saved as an event. Leave both blank to skip it."
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+
                     <StackPanel Spacing="12">
                         <Grid ColumnDefinitions="*,Auto">
                             <StackPanel Spacing="2">
